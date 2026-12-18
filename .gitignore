@@ -1,0 +1,15 @@
+# Large ISPD 2025 benchmark files (~2.4 GB, exceeding GitHub's 100 MB file limit)
+timing-global-routing-01/workspace/data/benchmarks/*
+!timing-global-routing-01/workspace/data/benchmarks/README.md
+
+# Local compiled binaries and transient outputs
+timing-global-routing-01/workspace/evaluation/evaluator
+timing-global-routing-01/workspace/reference_routers/instantgr/runtime/GR
+**/__pycache__/
+*.pyc
+*.o
+*.a
+*.so
+*.route
+*.log
+.DS_Store

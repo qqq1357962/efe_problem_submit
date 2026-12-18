@@ -1,0 +1,48 @@
+[task]
+id = "timing-global-routing-01"
+name = "Timing-Driven Global Routing Algorithm Optimization"
+stage = "Routing"
+difficulty = "hard"
+level = "L3"
+version = "3.0.0"
+time_budget_seconds = 18000
+description = "Develop a GPU/CPU timing-driven global router (building on open-source InstantGR, FastRoute, CUGR, or any other non-timing-driven global routing codebase) that jointly minimizes OpenROAD TNS and routing overflow across 6 ISPD 2025 benchmarks."
+
+[citation]
+source = "Adapted from the ISPD 2025 Contest on Timing- and Power-Driven Global Routing (International Symposium on Physical Design, 2025)."
+openroad_repo = "https://github.com/liangrj2014/OpenROAD_ISPD25.git"
+openroad_commit = "1a29dadda2c06e2cb2f5b09b8f7425778dd88b47"
+pdk = "NanGate45 Open Cell Library + FakeRAM45"
+
+[environment]
+image = "efe-timing-gr:v1"
+dockerfile = "environment/Dockerfile"
+gpu_required = true
+gpu_count = 1
+gpu_min_vram_gb = 16
+cpu_cores = 16
+memory_gb = 64
+
+[artifacts]
+# Harbor collects ONLY declared artifact paths for offline grading.
+submission_dir = "/workspace/submission"
+required_files = [
+  "/workspace/submission/run_router.sh",
+  "/workspace/submission/build.sh",
+]
+
+[evaluation]
+test_script = "tests/test.sh"
+grader_script = "tests/score.py"
+anchors = "tests/anchors.json"
+benchmarks = [
+  "visible_ariane",
+  "visible_mempool_tile_wrap",
+  "visible_bsg_chip",
+  "blind_ariane",
+  "blind_mempool_tile_wrap",
+  "blind_bsg_chip",
+]
+per_case_router_timeout_seconds = 1800
+per_case_eval_timeout_seconds = 2400
+scoring_formula = "clip(1.0 * timing_behind_score - 1.5 * overflow_excess_pct, 0, 100)"

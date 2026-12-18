@@ -1,0 +1,196 @@
+{
+  "task_id": "timing-global-routing-01",
+  "version": "3.0.0",
+  "openroad_repo": "https://github.com/liangrj2014/OpenROAD_ISPD25.git",
+  "openroad_commit": "1a29dadda2c06e2cb2f5b09b8f7425778dd88b47",
+  "scoring": {
+    "formula": "clip(w1 * timing_behind_score - k * overflow_excess_pct, 0, 100)",
+    "w1": 1.0,
+    "overflow_penalty_k": 1.5,
+    "graded_cases": [
+      "visible_ariane",
+      "visible_mempool_tile_wrap",
+      "visible_bsg_chip",
+      "blind_ariane",
+      "blind_mempool_tile_wrap",
+      "blind_bsg_chip"
+    ],
+    "aggregation": "equal_weight_mean"
+  },
+  "cases": {
+    "visible_ariane": {
+      "case_id": "visible_ariane",
+      "design_name": "ariane",
+      "num_nets": 123900,
+      "instantgr": {
+        "tns": -1457.24072266,
+        "wns": -0.5116415,
+        "total_power": 0.646078229,
+        "overflow_cost": 5845439.7528,
+        "wirelength_cost": 9591206.7312,
+        "via_cost": 3071268.0,
+        "total_cost": 18507914.4841,
+        "router_wall_sec": 2.723,
+        "eval_wall_sec": 106.449,
+        "peak_gpu_mib": 1243
+      },
+      "reference": {
+        "tns": -819.20239258,
+        "wns": -0.35722926,
+        "total_power": 0.646079242,
+        "overflow_cost": 6038744.5286,
+        "wirelength_cost": 9614334.372,
+        "via_cost": 3468104.0,
+        "total_cost": 19121182.9006,
+        "router_wall_sec": 11.825,
+        "eval_wall_sec": 109.62,
+        "peak_gpu_mib": 1444
+      }
+    },
+    "visible_mempool_tile_wrap": {
+      "case_id": "visible_mempool_tile_wrap",
+      "design_name": "mempool_tile_wrap",
+      "num_nets": 136120,
+      "instantgr": {
+        "tns": -3562.07519531,
+        "wns": -0.69415855,
+        "total_power": 0.145461738,
+        "overflow_cost": 1997665.893,
+        "wirelength_cost": 8638165.5605,
+        "via_cost": 3386360.0,
+        "total_cost": 14022191.4535,
+        "router_wall_sec": 2.2,
+        "eval_wall_sec": 136.636,
+        "peak_gpu_mib": 1053
+      },
+      "reference": {
+        "tns": -1436.81677246,
+        "wns": -0.34708816,
+        "total_power": 0.144739583,
+        "overflow_cost": 2382923.7157,
+        "wirelength_cost": 8658623.9898,
+        "via_cost": 3911160.0,
+        "total_cost": 14952707.7055,
+        "router_wall_sec": 16.819,
+        "eval_wall_sec": 138.458,
+        "peak_gpu_mib": 1548
+      }
+    },
+    "visible_bsg_chip": {
+      "case_id": "visible_bsg_chip",
+      "design_name": "bsg_chip",
+      "num_nets": 736883,
+      "instantgr": {
+        "tns": -10795.50585938,
+        "wns": -0.4413825,
+        "total_power": 3.05287361,
+        "overflow_cost": 112417112.5245,
+        "wirelength_cost": 56296717.5187,
+        "via_cost": 18185564.0,
+        "total_cost": 186899394.0432,
+        "router_wall_sec": 12.938,
+        "eval_wall_sec": 671.957,
+        "peak_gpu_mib": 2089
+      },
+      "reference": {
+        "tns": -6909.55761719,
+        "wns": -0.38694516,
+        "total_power": 3.05306697,
+        "overflow_cost": 21071192.9973,
+        "wirelength_cost": 56468204.6925,
+        "via_cost": 19751332.0,
+        "total_cost": 97290729.6898,
+        "router_wall_sec": 50.692,
+        "eval_wall_sec": 654.876,
+        "peak_gpu_mib": 4702
+      }
+    },
+    "blind_ariane": {
+      "case_id": "blind_ariane",
+      "design_name": "ariane",
+      "num_nets": 105924,
+      "instantgr": {
+        "tns": -483.78314209,
+        "wns": -1.48513031,
+        "total_power": 0.156092435,
+        "overflow_cost": 4315370.1704,
+        "wirelength_cost": 10000016.1053,
+        "via_cost": 2909144.0,
+        "total_cost": 17224530.2757,
+        "router_wall_sec": 10.773,
+        "eval_wall_sec": 1159.351,
+        "peak_gpu_mib": 1101
+      },
+      "reference": {
+        "tns": 0.0,
+        "wns": 0.0,
+        "total_power": 0.1561068,
+        "overflow_cost": 4366453.1325,
+        "wirelength_cost": 10037064.5411,
+        "via_cost": 3061356.0,
+        "total_cost": 17464873.6736,
+        "router_wall_sec": 15.196,
+        "eval_wall_sec": 462.177,
+        "peak_gpu_mib": 1478
+      }
+    },
+    "blind_mempool_tile_wrap": {
+      "case_id": "blind_mempool_tile_wrap",
+      "design_name": "mempool_tile_wrap",
+      "num_nets": 135814,
+      "instantgr": {
+        "tns": -2547.86132812,
+        "wns": -0.59822768,
+        "total_power": 0.145453677,
+        "overflow_cost": 1731760.346,
+        "wirelength_cost": 7792031.0115,
+        "via_cost": 3323680.0,
+        "total_cost": 12847471.3575,
+        "router_wall_sec": 2.719,
+        "eval_wall_sec": 131.307,
+        "peak_gpu_mib": 560
+      },
+      "reference": {
+        "tns": -1213.00854492,
+        "wns": -0.30797654,
+        "total_power": 0.144606203,
+        "overflow_cost": 1770452.867,
+        "wirelength_cost": 7810792.8612,
+        "via_cost": 3637472.0,
+        "total_cost": 13218717.7282,
+        "router_wall_sec": 14.557,
+        "eval_wall_sec": 128.077,
+        "peak_gpu_mib": 1526
+      }
+    },
+    "blind_bsg_chip": {
+      "case_id": "blind_bsg_chip",
+      "design_name": "bsg_chip",
+      "num_nets": 768239,
+      "instantgr": {
+        "tns": -5008.93554688,
+        "wns": -4.72362089,
+        "total_power": 0.304794848,
+        "overflow_cost": 148920584.4561,
+        "wirelength_cost": 58645651.353,
+        "via_cost": 18888732.0,
+        "total_cost": 226454967.8091,
+        "router_wall_sec": 12.885,
+        "eval_wall_sec": 1006.518,
+        "peak_gpu_mib": 1524
+      },
+      "reference": {
+        "tns": 0.0,
+        "wns": 0.0,
+        "total_power": 0.304783016,
+        "overflow_cost": 20250476.5078,
+        "wirelength_cost": 58928869.6242,
+        "via_cost": 19698432.0,
+        "total_cost": 98877778.1319,
+        "router_wall_sec": 51.284,
+        "eval_wall_sec": 941.69,
+        "peak_gpu_mib": 4834
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+tests/
+solution/
+codex_harness/
+.git/
+*.log

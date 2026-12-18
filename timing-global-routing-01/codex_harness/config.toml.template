@@ -1,0 +1,13 @@
+# Codex CLI configuration template for Tokenwave API
+# Copy to an isolated CODEX_HOME (e.g. /data/ssd/lxiao23/edabench_exp/.codex_tokenwave/config.toml)
+# and inject your API key via the environment variable TOKENWAVE_API_KEY (never commit keys!).
+
+model_provider = "tokenwave"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+
+[model_providers.tokenwave]
+name = "Tokenwave"
+base_url = "https://api.tokenwave.us/v1"
+env_key = "TOKENWAVE_API_KEY"
+wire_api = "responses"

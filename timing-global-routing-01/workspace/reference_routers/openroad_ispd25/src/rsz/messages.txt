@@ -1,0 +1,106 @@
+ORD 0201 Resizer.tcl:48            Use -layer or -via but not both. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L48
+ORD 0202 Resizer.tcl:57            layer $layer_name not found. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L57
+ORD 0203 Resizer.tcl:61            $layer_name is not a routing layer. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L61
+ORD 0204 Resizer.tcl:65            missing -capacitance or -resistance argument. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L65
+ORD 0205 Resizer.tcl:97            via $layer_name not found. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L97
+ORD 0206 Resizer.tcl:101           -capacitance not supported for vias. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L101
+ORD 0208 Resizer.tcl:119           no -resistance specified for via. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L119
+ORD 0209 Resizer.tcl:122           missing -layer or -via argument. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L122
+RSZ 0001 Resizer.tcl:157           Use -layers or -resistance/-capacitance but not both. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L157
+RSZ 0002 Resizer.tcl:175           layer $layer_name not found. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L175
+RSZ 0003 Resizer.tcl:339           missing -placement or -global_routing flag. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L339
+RSZ 0004 Resizer.tcl:755           -max_utilization must be between 0 and 100%. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L755
+RSZ 0005 Resizer.tcl:336           Run global_route before estimating parasitics for global routing. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L336
+RSZ 0006 Resizer.tcl:160           Use -layers or -layer but not both. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L160
+RSZ 0007 Resizer.i:366             Can't open file  ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.i#L366
+RSZ 0008 SpefWriter.cc:157         Got a modTerm instead of iTerm or bTerm while writing  ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/SpefWriter.cc#L157
+RSZ 0009 SpefWriter.cc:204         Got a modTerm instead of iTerm or bTerm while writing  ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/SpefWriter.cc#L204
+RSZ 0010 Resizer.tcl:287           $signal_clk horizontal wire resistance is 0. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L287
+RSZ 0011 Resizer.tcl:290           $signal_clk vertical wire resistance is 0. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L290
+RSZ 0012 Resizer.tcl:293           $signal_clk horizontal wire capacitance is 0. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L293
+RSZ 0013 Resizer.tcl:296           $signal_clk vertical wire capacitance is 0. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L296
+RSZ 0014 SpefWriter.cc:171         Tried to write net SPEF info for corner that was not set ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/SpefWriter.cc#L171
+RSZ 0015 Resizer.tcl:216           layer $tec_layer not found. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L216
+RSZ 0016 Resizer.tcl:202           No horizontal layer specified. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L202
+RSZ 0017 Resizer.tcl:205           No vertical layer specified. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L205
+RSZ 0018 Resizer.tcl:777           wire capacitance for corner [$corner name] is zero.\        Use the set_wire_rc command to set wire resistance and capacitance. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L777
+RSZ 0020 Resizer.tcl:667           found $floating_net_count floating nets. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L667
+RSZ 0021 Resizer.tcl:722           no estimated parasitics. Using wire load models. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L722
+RSZ 0022 Resizer.cc:548            no buffers found. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L548
+RSZ 0023 Resizer.cc:3158           Output pin found when none was expected. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L3158
+RSZ 0025 RepairSetup.cc:432        max utilization reached. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L432
+RSZ 0026 Resizer.cc:287            Removed {} buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L287
+RSZ 0027 Resizer.cc:597            Inserted {} input buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L597
+RSZ 0028 Resizer.cc:723            Inserted {} output buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L723
+RSZ 0030 RepairSetup.cc:461        Inserted {} buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L461
+RSZ 0031 RepairSetup.cc:464        Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L464
+RSZ 0032 RepairHold.cc:310         Inserted {} hold buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L310
+RSZ 0033 RepairHold.cc:322         No hold violations found. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L322
+RSZ 0034 RepairDesign.cc:111       Found {} slew violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L111
+RSZ 0035 RepairDesign.cc:114       Found {} fanout violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L114
+RSZ 0036 RepairDesign.cc:117       Found {} capacitance violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L117
+RSZ 0037 RepairDesign.cc:120       Found {} long wires. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L120
+RSZ 0038 RepairDesign.cc:123       Inserted {} buffers in {} nets. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L123
+RSZ 0039 RepairDesign.cc:130       Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L130
+RSZ 0040 RepairSetup.cc:403        Inserted {} buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L403
+RSZ 0041 RepairSetup.cc:416        Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L416
+RSZ 0042 Resizer.cc:1995           Inserted {} tie {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L1995
+RSZ 0043 RepairSetup.cc:420        Swapped pins on {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L420
+RSZ 0044 RepairSetup.cc:467        Swapped pins on {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L467
+RSZ 0045 RepairSetup.cc:406        Inserted {} buffers, {} to split loads. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L406
+RSZ 0046 RepairHold.cc:258         Found {} endpoints with hold violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L258
+RSZ 0047 RepairDesign.cc:320       Found {} long wires. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L320
+RSZ 0048 RepairDesign.cc:323       Inserted {} buffers in {} nets. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L323
+RSZ 0049 RepairSetup.cc:424        Cloned {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L424
+RSZ 0050 RepairHold.cc:318         Max utilization reached. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L318
+RSZ 0051 RepairDesign.cc:382       Found {} slew violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L382
+RSZ 0052 RepairDesign.cc:385       Found {} fanout violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L385
+RSZ 0053 RepairDesign.cc:388       Found {} capacitance violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L388
+RSZ 0054 RepairDesign.cc:391       Found {} long wires. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L391
+RSZ 0055 RepairDesign.cc:394       Inserted {} buffers in {} nets. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L394
+RSZ 0056 RepairDesign.cc:402       Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L402
+RSZ 0057 RepairDesign.cc:405       Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L405
+RSZ 0058 Resizer.tcl:796           Using max wire length ${max_wire_length_fmt}um. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L796
+RSZ 0059 RepairSetup.cc:399        Removed {} buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L399
+RSZ 0060 RepairHold.cc:315         Max buffer count reached. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L315
+RSZ 0061 RepairSetup.cc:458        Removed {} buffers. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L458
+RSZ 0062 RepairSetup.cc:429        Unable to repair all setup violations. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L429
+RSZ 0064 RepairHold.cc:305         Unable to repair all hold checks within margin. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L305
+RSZ 0065 Resizer.tcl:791           max wire length less than $wire_length_fmt increases wire delays. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L791
+RSZ 0066 RepairHold.cc:303         Unable to repair all hold violations. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairHold.cc#L303
+RSZ 0067 Resizer.tcl:733           $key must be  between 0 and 100 percent. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L733
+RSZ 0068 Resizer.cc:1726           missing target load cap. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L1726
+RSZ 0070 Resizer.cc:2527           no LEF cell for {}. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L2527
+RSZ 0071 Rebuffer.cc:344           unhandled BufferedNet type CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Rebuffer.cc#L344
+RSZ 0072 RepairDesign.cc:1056      unhandled BufferedNet type CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L1056
+RSZ 0073 BufferedNet.cc:701        driver pin {} not found in global routes WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L701
+RSZ 0074 BufferedNet.cc:706        driver pin {} not found in global route grid points WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L706
+RSZ 0075 Rebuffer.cc:172           makeBufferedNet failed for driver {} WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Rebuffer.cc#L172
+RSZ 0076 Resizer.tcl:563           -slack_margin is deprecated. Use -setup_margin/-hold_margin WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L563
+RSZ 0077 Resizer.cc:3648           some buffers were moved inside the core. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L3648
+RSZ 0078 BufferedNet.cc:80         incorrect BufferedNet type {} CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L80
+RSZ 0079 BufferedNet.cc:114        incorrect BufferedNet type {} CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L114
+RSZ 0080 BufferedNet.cc:142        incorrect BufferedNet type {} CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L142
+RSZ 0081 BufferedNet.cc:172        incorrect BufferedNet type {} CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L172
+RSZ 0082 BufferedNet.cc:335        wireRC called for non-wire CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/BufferedNet.cc#L335
+RSZ 0083 RepairDesign.cc:1540      pin outside regions CRITICAL https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L1540
+RSZ 0084 Resizer.cc:743            Output {} can't be buffered due to dont-touch driver {} WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L743
+RSZ 0085 Resizer.cc:646            Input {} can't be buffered due to dont-touch fanout {} WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L646
+RSZ 0086 Resizer.cc:1616           metersToDbu({}) cannot convert negative distances ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L1616
+RSZ 0088 Resizer.cc:2487           Corner: {} has no wire signal resistance value. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L2487
+RSZ 0089 Resizer.cc:2502           Could not find a resistance value for any corner. Cannot  ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L2502
+RSZ 0090 PreChecks.cc:80           Max transition time from SDC is {}{}s. Best achievable  ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/PreChecks.cc#L80
+RSZ 0091 RepairSetup.cc:1593       unrecognized expr op from OpenSTA ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L1593
+RSZ 0092 SteinerTree.cc:376        Steiner tree creation error. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/SteinerTree.cc#L376
+RSZ 0093 SteinerTree.cc:305        Invalid Steiner point {} requested. 0 <= Valid values <  {}. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/SteinerTree.cc#L305
+RSZ 0094 RepairSetup.cc:140        Found {} endpoints with setup violations. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L140
+RSZ 0095 Resizer.tcl:675           found $floating_pin_count floating pins. WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.tcl#L675
+RSZ 0096 Resizer.cc:1067           Cell {} is missing in {} and will be set dont-use WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L1067
+RSZ 0097 Resizer.cc:277            Instance {} cannot be removed because it is not a buffer,  WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/Resizer.cc#L277
+RSZ 0098 RepairSetup.cc:147        No setup violations found INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L147
+RSZ 0099 RepairSetup.cc:159        Repairing {} out of {} ({:0.2f}%) violating endpoints... INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairSetup.cc#L159
+RSZ 0125 RecoverPower.cc:230       max utilization reached. ERROR https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RecoverPower.cc#L230
+RSZ 0141 RecoverPower.cc:227       Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RecoverPower.cc#L227
+RSZ 0142 RecoverPower.cc:186       {} successive tries yielded negative slack. Ending  INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RecoverPower.cc#L186
+RSZ 0143 RepairDesign.cc:520       dont-touch instance {} ignored when buffering net {} WARN https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RepairDesign.cc#L520
+RSZ 3111 RecoverPower.cc:252       Resized {} instances. INFO https://github.com/The-OpenROAD-Project/OpenROAD/tree/master/app/data/OpenROAD_ISPD25/src/rsz/src/RecoverPower.cc#L252
