@@ -5,19 +5,20 @@ Welcome to the Timing-Driven Global Routing workspace (all 6 ISPD 2025 benchmark
 ## Directory Layout (Read-Only vs. Writable)
 
 ### Read-Only Reference & Evaluation Materials (`:ro`)
-- `instruction.md`: Full problem specification, 6-case anchor table, scoring formula, and rules.
+- `instruction.md`: Full problem specification, hints, 6-case anchor table, scoring formula, and rules.
 - `data/`:
   - `NanGate45/`: Standard cell & FakeRAM45 LEF/LIB files plus `setRC.tcl`.
   - `benchmarks/`: All 6 benchmark cases:
     - `visible_ariane/`, `visible_mempool_tile_wrap/`, `visible_bsg_chip/`
     - `blind_ariane/`, `blind_mempool_tile_wrap/`, `blind_bsg_chip/`
-- `reference_routers/`:
-  - `instantgr/`: **0-point baseline** GPU global router (prebuilt at `runtime/GR`, adapted to ISPD 2025 `.cap`/`.net`/`.route` I/O). Copy to `/workspace/work/` or `/workspace/submission/` before editing.
-  - `openroad_ispd25/`: Full white-box C++ source of the pinned ISPD 2025 OpenROAD evaluator (`grt`, `sta`, `rsz`, `stt`, `odb`, `rcx`).
+- `reference_routers/` (useful open-source reference code):
+  - `instantgr/`: **0-point baseline** GPU global router (adapted to ISPD 2025 `.cap`/`.net`/`.route` I/O). Copy to `/workspace/work/` or `/workspace/submission/` before editing and building.
+  - `openroad_ispd25/`: C++ source of the pinned ISPD 2025 OpenROAD release (`grt`, `sta`, `rsz`, `stt`, `odb`, `rcx`).
   - `fastroute/` & `cugr/`: Additional open-source global routing references.
-- `evaluation/` (100% white-box):
-  - `evaluator.cpp`, prebuilt `evaluator`, `Makefile`, `openroad_evaluation.tcl`, `parse_metrics.py`, `score_all.py`, `anchors.json`.
+- `evaluation/`:
+  - `evaluator.cpp`, `Makefile`, `openroad_evaluation.tcl`, `parse_metrics.py`, `score_all.py`, `anchors.json`.
   - Per-case scripts: `eval_visible_ariane.sh`, `eval_visible_mempool_tile_wrap.sh`, `eval_visible_bsg_chip.sh`, `eval_blind_ariane.sh`, `eval_blind_mempool_tile_wrap.sh`, `eval_blind_bsg_chip.sh`, plus `eval_all.sh`.
+  - You are allowed to inspect all evaluation scripts and C++ evaluator code, and to invoke OpenROAD commands (such as `report_timing`, `report_checks`, `report_net`, etc.) to debug timing bottlenecks.
 
 > **Note on OpenROAD `global_route` flags**: In `OpenROAD_ISPD25`, `global_route -capacity_file` and `-net_file` are **export/output** flags documenting how `.cap` and `.net` files are generated — NOT input flags.
 
@@ -29,7 +30,7 @@ Welcome to the Timing-Driven Global Routing workspace (all 6 ISPD 2025 benchmark
 ## Quick Baseline Verification (Sequential GPU Runs)
 
 ```bash
-# 1. Run prebuilt InstantGR baseline on visible_ariane
+# 1. Run InstantGR baseline on visible_ariane
 bash /workspace/reference_routers/instantgr/run_instantgr.sh \
   --def /workspace/data/benchmarks/visible_ariane/ariane.def \
   --net /workspace/data/benchmarks/visible_ariane/ariane.net \

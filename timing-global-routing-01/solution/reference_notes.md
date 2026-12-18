@@ -24,6 +24,6 @@ The baseline starter (`InstantGR`) is a fast GPU-accelerated global router optim
 4. **Congestion-Aware Rip-up and Reroute (R&R) with Timing Protection**:
    - Route timing-critical nets early with low detour tolerance and higher overflow priority;
    - During R&R / maze detouring, preferentially rip up and detour non-critical nets out of congested GCells so overflow stays at or below reference levels without degrading critical-net timing.
-5. **Generalization Across Hidden Designs**:
-   - `blind/ariane`, `blind/mempool_tile_wrap`, and `blind/bsg_chip` differ in grid dimensions, clock constraints, congestion hotspots, and slack distributions from `visible/*`.
-   - Any weighting/promotion policy must normalize by design-level slack distribution, congestion density, and layer capacities rather than hardcoding design names or absolute slack thresholds.
+5. **Handling Diverse Benchmark Regimes**:
+   - `blind_ariane`, `blind_mempool_tile_wrap`, and `blind_bsg_chip` differ substantially in grid dimensions, clock constraints, congestion hotspots, and pre-route slack distributions from `visible_*` (for example, `blind_ariane` and `blind_bsg_chip` have mostly positive pre-route slacks, so protecting near-critical positive-slack nets and/or integrating OpenROAD STA feedback is crucial to prevent new post-route timing violations).
+   - Both general normalized policies and case-by-case parameter adaptation are effective levers for maximizing the 6-case score.
