@@ -13,7 +13,8 @@
 ├── README.md                       # Overview of submission package and pilot results
 ├── .gitignore                      # Excludes 2.4 GB raw ISPD 2025 benchmark files and transient outputs
 ├── report/                         # Experimental & pilot evaluation reports (kept outside the task package)
-│   └── codex_v3_5h_pilot.md        # 5-hour Codex (gpt-6.2-sol) v3.0.0 pilot evaluation report
+│   ├── codex_v3_5h_pilot.md        # 5-hour Codex (gpt-6.2-sol) v3.0.0 pilot evaluation report (8.23)
+│   └── codex_v4_6h_rollouts.md     # 6-hour Codex (gpt-6.2-sol) v3.1.0 rollouts report (run-01: 44.15, run-02: 3.52, mean: 23.84)
 └── timing-global-routing-01/       # Self-contained Harbor task deliverable
     ├── task.toml                   # Harbor task metadata, hardware requirements & scoring contract
     ├── instruction.md              # Agent-facing problem specification, hints & rules
@@ -69,3 +70,4 @@ The 6 ISPD 2025 benchmark directories (`visible_ariane`, `visible_mempool_tile_w
   - **Reference Timing-Driven Router (`solution/ref_router.tar.gz`)**: `100.00 / 100` (`6/6` valid)
 - **Agent Pilot Reports** (see [report/](report/)):
   - **v3.0.0 5-hour Codex (`gpt-6.2-sol`) pilot**: **`8.23 / 100`** (`6/6` valid) — details in [report/codex_v3_5h_pilot.md](report/codex_v3_5h_pilot.md).
+  - **v3.1.0 6-hour Codex (`gpt-6.2-sol`) rollouts**: **`run-01 = 44.15`**, **`run-02 = 3.52`**, **2-run mean = `23.84 / 100`** (`12/12` valid) — details in [report/codex_v4_6h_rollouts.md](report/codex_v4_6h_rollouts.md).

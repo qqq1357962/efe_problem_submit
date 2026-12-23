@@ -74,6 +74,7 @@ def main() -> None:
     ap.add_argument("--cases", nargs="*", default=ALL_CASES)
     ap.add_argument("--out-json", default="")
     ap.add_argument("--reward-file", default="")
+    ap.add_argument("--reward-json", default="")
     args = ap.parse_args()
 
     anchors = json.loads(Path(args.anchors).read_text())
@@ -101,6 +102,7 @@ def main() -> None:
         "w1": w1,
         "overflow_penalty_k": k,
         "num_cases": len(args.cases),
+        "reward": final_score,
         "final_score": final_score,
         "cases": per_case,
     }
@@ -111,6 +113,9 @@ def main() -> None:
     if args.reward_file:
         Path(args.reward_file).parent.mkdir(parents=True, exist_ok=True)
         Path(args.reward_file).write_text(f"{final_score:.4f}\n")
+    if args.reward_json:
+        Path(args.reward_json).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.reward_json).write_text(blob + "\n")
     print(blob)
 
 

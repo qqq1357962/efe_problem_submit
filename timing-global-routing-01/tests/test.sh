@@ -59,8 +59,11 @@ BUILD_SCRIPT="$SUBMISSION_DIR/build.sh"
 
 if [[ ! -x "$RUN_ROUTER" ]]; then
   echo "[test.sh] FAIL: Missing executable $RUN_ROUTER" >&2
-  python3 "$SCRIPT_DIR/score.py" --eval-dir "$OUT_DIR/eval" --anchors "$SCRIPT_DIR/anchors.json" --out-json "$OUT_DIR/score_report.json" --reward-file "$OUT_DIR/reward.txt"
-  if [[ -d "/logs/verifier" && -f "$OUT_DIR/reward.txt" ]]; then cp -f "$OUT_DIR/reward.txt" /logs/verifier/reward.txt; fi
+  python3 "$SCRIPT_DIR/score.py" --eval-dir "$OUT_DIR/eval" --anchors "$SCRIPT_DIR/anchors.json" --out-json "$OUT_DIR/score_report.json" --reward-file "$OUT_DIR/reward.txt" --reward-json "$OUT_DIR/reward.json"
+  if [[ -d "/logs/verifier" ]]; then
+    [[ -f "$OUT_DIR/reward.txt" ]] && cp -f "$OUT_DIR/reward.txt" /logs/verifier/reward.txt
+    [[ -f "$OUT_DIR/reward.json" ]] && cp -f "$OUT_DIR/reward.json" /logs/verifier/reward.json
+  fi
   exit 0
 fi
 
@@ -68,8 +71,11 @@ if [[ "$REBUILD_SUBMISSION" == "1" && -x "$BUILD_SCRIPT" ]]; then
   echo "[test.sh] Rebuilding submission via $BUILD_SCRIPT..."
   if ! timeout 600 bash "$BUILD_SCRIPT" > "$OUT_DIR/logs/build.log" 2>&1; then
     echo "[test.sh] FAIL: build.sh failed (see $OUT_DIR/logs/build.log)" >&2
-    python3 "$SCRIPT_DIR/score.py" --eval-dir "$OUT_DIR/eval" --anchors "$SCRIPT_DIR/anchors.json" --out-json "$OUT_DIR/score_report.json" --reward-file "$OUT_DIR/reward.txt"
-    if [[ -d "/logs/verifier" && -f "$OUT_DIR/reward.txt" ]]; then cp -f "$OUT_DIR/reward.txt" /logs/verifier/reward.txt; fi
+    python3 "$SCRIPT_DIR/score.py" --eval-dir "$OUT_DIR/eval" --anchors "$SCRIPT_DIR/anchors.json" --out-json "$OUT_DIR/score_report.json" --reward-file "$OUT_DIR/reward.txt" --reward-json "$OUT_DIR/reward.json"
+    if [[ -d "/logs/verifier" ]]; then
+      [[ -f "$OUT_DIR/reward.txt" ]] && cp -f "$OUT_DIR/reward.txt" /logs/verifier/reward.txt
+      [[ -f "$OUT_DIR/reward.json" ]] && cp -f "$OUT_DIR/reward.json" /logs/verifier/reward.json
+    fi
     exit 0
   fi
 fi
@@ -129,8 +135,10 @@ python3 "$SCRIPT_DIR/score.py" \
   --eval-dir "$OUT_DIR/eval" \
   --anchors "$SCRIPT_DIR/anchors.json" \
   --out-json "$OUT_DIR/score_report.json" \
-  --reward-file "$OUT_DIR/reward.txt"
+  --reward-file "$OUT_DIR/reward.txt" \
+  --reward-json "$OUT_DIR/reward.json"
 
-if [[ -d "/logs/verifier" && -f "$OUT_DIR/reward.txt" ]]; then
-  cp -f "$OUT_DIR/reward.txt" /logs/verifier/reward.txt
+if [[ -d "/logs/verifier" ]]; then
+  [[ -f "$OUT_DIR/reward.txt" ]] && cp -f "$OUT_DIR/reward.txt" /logs/verifier/reward.txt
+  [[ -f "$OUT_DIR/reward.json" ]] && cp -f "$OUT_DIR/reward.json" /logs/verifier/reward.json
 fi
