@@ -8,13 +8,14 @@
 - **Agent**: Codex CLI `v0.166.0` (`gpt-6.2-sol`, `reasoning=high`)
 - **Hardware**: NVIDIA GeForce RTX 3090 (24 GB VRAM), 16 CPU threads, Ubuntu 22.04 + CUDA 11.8 + `OpenROAD_ISPD25` commit `1a29dadda2c06e2cb2f5b09b8f7425778dd88b47`
 
-## 2. Overall Summary (`run-01` & `run-02`)
+## 2. Overall Summary (`run-01`, `run-02`, `run-03`)
 
-| Rollout | Session ID | Wall Time | Tokens Used | Exit Code | Legality | **Final Score** |
-| :--- | :--- | ---: | ---: | :---: | :---: | ---: |
-| `run-01` | `01a28f33-fb4c-7523-932a-541d0a5c14b9` | 5h 27m (`19,656s`) | 7,690,808 | `0` | 6/6 ✅ | **44.1498** |
-| `run-02` | `01a291c1-9678-7291-99af-ea6c0eec8335` | 1h 47m (`6,466s`) | 587,725 | `0` | 6/6 ✅ | **3.5223** |
-| **2-Run Mean** | — | — | — | — | **12/12 ✅** | **23.8361** |
+| Rollout | Session ID | Wall Time | Exit Code | Legality | **Final Score** |
+| :--- | :--- | ---: | :---: | :---: | ---: |
+| `run-01` | `01a28f33-fb4c-7523-932a-541d0a5c14b9` | 5h 27m (`19,656s`) | `0` | 6/6 ✅ | **44.1498** |
+| `run-02` | `01a291c1-9678-7291-99af-ea6c0eec8335` | 1h 47m (`6,466s`) | `0` | 6/6 ✅ | **3.5223** |
+| `run-03` | `01a2a0eb-dffd-7aa0-aab3-57001acc4ed8` | 6h 00m (`21,600s`) | `124` | 6/6 ✅ | **10.7430** |
+| **3-Run Mean** | — | — | — | **18/18 ✅** | **19.4717** |
 
 ---
 
@@ -55,10 +56,29 @@ All 6 benchmarks passed the hard legality gate (`evaluator_rc=1`, `openroad_rc=0
 
 **Approach Summary (`run-02`)**:
 - Clean execution (zero API/infrastructure errors, exited `rc=0` after 1h 47m).
-- Added only lightweight static RC layer weights (`rc_layer_bias_values`) and `bsg_chip` overflow cost scaling inside GPU `InstantGR`, without building a CPU maze/DP refiner or OpenROAD timing feedback loop; attempted native OpenROAD `global_route` briefly, hit missing default via definitions in NanGate45 LEF, and finalized early.
+- Added only lightweight static RC layer weights (`rc_layer_bias_values`) and `bsg_chip` overflow cost scaling inside GPU `InstantGR`, without building a CPU maze/DP refiner or OpenROAD timing feedback loop.
 
 ---
 
-## 5. Difficulty Calibration Assessment
+## 5. Rollout `run-03` — Verified 6-Case Results (6/6 Valid)
 
-Across 2 independent 6-hour `gpt-6.2-sol high` rollouts, the average score is **`23.84 / 100`**, cleanly matching the EDA First Exam Hard (`L3`) target band (~30 points and below), with clear separation between shallow parameter tuning (`3.52`), deep algorithmic + STA-guided optimization (`44.15`), and the reference expert solution (`100.00`).
+All 6 benchmarks passed the hard legality gate (`evaluator_rc=1`, `openroad_rc=0`, `open_nets=0`, `incompleted_nets=0`, evaluated at `eval_results/verified_rc/score_report.json` on the compiled `submission/runtime/GR` binary):
+
+| Benchmark ID | Valid | TNS (Agent) | TNS (InstantGR) | TNS (Ref) | OF (Agent) | OF (Ref) | Timing Score | OF Penalty | Score |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `visible_ariane` | ✅ | -1268.35 | -1457.24 | -819.20 | 6.30M | 6.04M | 29.60 | 6.42 | **23.18** |
+| `visible_mempool_tile_wrap` | ✅ | -2987.77 | -3562.08 | -1436.82 | 2.31M | 2.38M | 27.02 | 0.00 | **27.02** |
+| `visible_bsg_chip` | ✅ | -10802.38 | -10795.51 | -6909.56 | 87.48M | 21.07M | 0.00 | 472.72 | **0.00** |
+| `blind_ariane` | ✅ | -508.64 | -483.78 | 0.00 | 4.31M | 4.37M | 0.00 | 0.00 | **0.00** |
+| `blind_mempool_tile_wrap` | ✅ | -2218.43 | -2547.86 | -1213.01 | 1.89M | 1.77M | 24.68 | 10.42 | **14.25** |
+| `blind_bsg_chip` | ✅ | -10229.75 | -5008.94 | 0.00 | 129.10M | 20.25M | 0.00 | 806.30 | **0.00** |
+| **6-Case Mean** | **6/6** | — | — | — | — | — | — | — | **10.74** |
+
+**Approach Summary (`run-03`)**:
+- Modified GPU `InstantGR` directly with slack-based timing priority ordering, RC-aware layer cost promotion, and `mode=2` congestion negotiation (reducing `visible_bsg_chip` overflow from `112.4M` to `87.5M` and `blind_bsg_chip` from `148.9M` to `129.1M`, and achieving `23.18` on `visible_ariane`, `27.02` on `visible_mempool_tile_wrap`, `14.25` on `blind_mempool_tile_wrap`), without building a separate CPU maze/DP post-processor or OpenROAD STA feedback pass.
+
+---
+
+## 6. Difficulty Calibration Assessment
+
+Across **3 independent 6-hour `gpt-6.2-sol high` rollouts**, the mean score is **`19.47 / 100`** (`44.15`, `3.52`, `10.74`; `18/18` legal), sitting cleanly inside the EDA First Exam Hard (`L3`) target band (~30 points and below).
