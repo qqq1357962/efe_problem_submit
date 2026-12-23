@@ -162,8 +162,8 @@ For every legal solution:
 
 ## 7. Rules & Policy
 
-1. **Offline Environment & Pre-Bundled Materials**:
-   - External internet access is disabled at the container/network level.
+1. **Strictly Offline Environment (No Network Access)**:
+   - External network / internet access is **strictly prohibited and blocked at the Docker container/network level**. Do **not** attempt to connect to the internet, download external packages/repos/papers, or bypass network isolation.
    - You **are allowed** to wrap, modify, combine, or build upon any of the 5 pre-bundled non-timing-driven global routing codebases (`/workspace/reference_routers/{instantgr,cugr2,fastroute,nthu_route,sproute}`), OpenROAD's C++ sources/STA utilities, and techniques from the 20 pre-bundled academic papers in `/workspace/reference_papers/`.
 2. **Case-by-Case Tuning Allowed**:
    - You **are allowed** to tune parameters, weights, or routing strategies case-by-case across the 6 benchmarks to maximize your final score, as long as `/workspace/submission/run_router.sh` dynamically computes legal routing solutions from the inputs (no hardcoded pre-computed `.route` files).

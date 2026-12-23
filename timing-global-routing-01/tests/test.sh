@@ -22,8 +22,9 @@ if ! command -v openroad >/dev/null 2>&1; then
   SUBMISSION_ABS=$(realpath "$SUBMISSION_DIR")
   mkdir -p "$OUT_DIR"
   OUT_ABS=$(realpath "$OUT_DIR")
-  echo "[test.sh] Launching grading inside Docker image ${IMAGE} (GPU ${GPU_ID})..."
+  echo "[test.sh] Launching grading inside Docker image ${IMAGE} (GPU ${GPU_ID}, --network=none)..."
   exec docker run --rm \
+    --network none \
     --gpus "\"device=${GPU_ID}\"" \
     --ipc=host --ulimit memlock=-1 --ulimit stack=67108864 \
     -e ROUTER_TIMEOUT="$ROUTER_TIMEOUT" \
