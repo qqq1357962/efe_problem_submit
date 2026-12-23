@@ -1,0 +1,1287 @@
+--- PAGE 1 ---
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018 231
+TILA-S: Timing-Driven Incremental Layer
+Assignment Avoiding Slew Violations
+Derong Liu, Bei Yu, Member, IEEE , Salim Chowdhury, and David Z. Pan, Fellow, IEEE
+Abstract —As very large scale integration technology scales to
+deep submicrometer and beyond, interconnect delay greatly lim-its the circuit performance. The traditional 2-D global routingand subsequent net by net assignment of available empty tracks
+on various layers lacks a global view for timing optimization.
+To overcome the limitation, this paper presents a timing drivenincremental layer assignment tool, to reassign layers among rout-ing segments of critical nets and noncritical nets. Lagrangianrelaxation techniques are proposed to iteratively provide consis-tent layer/via assignments. Modeling via min-cost ﬂow for layershufﬂing avoids using integer programming and yet guaranteesinteger solutions via uni-modular property of the inherent model.In addition, multiprocessing of K×Kpartitions of the whole
+chip provides runtime speed up. Furthermore, a slew targetedoptimization is presented to reduce the number of violationsincrementally through iteration-based Lagrangian relaxation, fol-lowed by a post greedy algorithm to ﬁx local violations. Certainparameters introduced in the models provide tradeoff betweentiming optimization and via count. Experimental results in bothISPD 2008 and industry benchmark suites demonstrate theeffectiveness of the proposed incremental algorithms.
+Index Terms —Global routing, layer assignment, min-cost net-
+work ﬂow, timing.
+I. I NTRODUCTION
+AS VERY large scale integration technology scales to deep
+submicrometer and beyond, interconnect delay plays a
+determining role in timing [ 1]. Therefore, interconnect synthe-
+sis, including buffer insertion/sizing and timing-driven routing,
+becomes a critical problem for achieving timing closure [ 2].
+Global routing is an integral part of a timing convergence ﬂow
+to determine the topologies and layers of nets, which greatlyaffect the circuit performance [ 3]–[9]. In emerging technol-
+ogy nodes, back-end-of-line metal stack offers heterogeneous
+routing resources, i.e., dense metal at the lower layers and
+wider pitches at the upper layers. Fig. 1gives one example of
+Manuscript received December 31, 2015; revised May 22, 2016 and
+October 26, 2016; accepted December 15, 2016. Date of publicationJanuary 11, 2017; date of current version December 20, 2017. This workwas supported in part by the Oracle Laboratory, in part by the National
+Science Foundation, in part by SRC, and in part by the CUHK Direct Grant
+for Research. A preliminary version has been presented at the InternationalConference on Computer-Aided Design (ICCAD) in 2015. This paper was
+recommended by Associate Editor Z. Li. (Corresponding author: Derong Liu.)
+D. Liu and D. Z. Pan are with the Department of Electrical and Computer
+Engineering, University of Texas at Austin, Austin, TX 78712 USA (e-mail:derongliuliu@gmail.co ).
+B. Yu is with the Department of Computer Science and Engineering,
+Chinese University of Hong Kong, Hong Kong.
+S. Chowdhury is with Oracle Corporation, Austin, TX 78727 USA.Color versions of one or more of the ﬁgures in this paper are available
+online at http://ieeexplore .ieee.org.
+Digital Object Identiﬁer 10.1109/TCAD.2017.2652221
+Fig. 1. Cross section of IC interconnection stack in advanced technologynodes [ 10], where wires and vias on top metal layers are much wider and
+much less resistive than those on lower metals. The normalized pitch lengths
+of different metal layers are listed in the table (source: [ 11]).
+cross section of IC interconnection stack in advanced technol-
+ogy nodes [ 10], where wires and vias on top metal layers are
+much wider and much less resistive than those on lower met-
+als. Besides, the normalized pitches of different metal layers
+from [ 11] are also listed. Advanced routing algorithms should
+not only be able to achieve routability, but also intelligently
+assign layers to overcome interconnect timing issues.
+Layer assignment is an important step in global routing
+to assign each net segment to a metal layer. It is commonly
+generated during or after the wire synthesis to meet tight fre-
+quency targets, and to reduce interconnect delay on timingcritical paths [ 12]. In layer assignment, wires on thick met-
+als are much wider and thus, less resistive than those on thin
+metals. If timing critical nets are assigned to lower layers, it
+will make timing worse due to narrower wire width/spacing.
+Although top metal layers are less resistive than those in lower
+(thin) metals, it is impossible to assign all wires to top layers.
+That is, layer assignment should satisfy the capacity con-
+straints on metal layers. If an excessive number of wires are
+assigned to a particular layer, it will aggravate congestion and
+crosstalk. Meanwhile, the delay due to vias cannot be ignored
+in emerging technology nodes [ 1]. In addition, during timing
+closure slew violations could affect the utilization of buffering
+resources [ 13]. Thus, to guarantee signal integrity and reduce
+buffering resources, slew violations need to be avoided during
+layer assignment.
+Recently, layer assignment has been considered in two
+design stages, i.e., buffered tree planning and 3-D global rout-
+ing. Some studies consider layer assignment during buffer
+routing trees design [ 12], [14], [15]. Li et al .[12]p r o -
+posed a set of heuristics for simultaneous buffer insertionand layer assignment. Hu et al .[14], [15] proved that,
+even if buffer positions are determined, the layer assignment
+0278-0070 c/circlecopyrt2017 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.
+Seehttp://www.ieee.org/publications_standards/publications/rights/index.html for more information.
+
+--- PAGE 2 ---
+232 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+(a) (b)
+Fig. 2. Net delay distribution for benchmark adaptec2 . (a) Result by
+layer assignment solver NVM [ 18]. (b) Result by our TILA-S, where 5%
+most critical nets are reassigned layers.
+with timing constraints is NP-complete. During 3-D global
+routing, layer assignment is a popular technique for via
+minimization. Cho and Pan [ 3] proposed an integer linear
+programming (ILP)-based method to solve the layer assign-
+ment problem. Since via minimization is the major objective,
+all wires tend to be assigned onto the lower layers. Lee and
+Wang [ 16] and Dai et al. [17] applied dynamic programming
+to solve optimal layer assignment for a single net. To overcome
+the impact of net ordering, different heuristics or negotiationtechniques were proposed in [ 18] and [ 19]. Ao et al.[19] con-
+sidered the delay in layer assignment, but since via capacity
+was not considered, more segments can be illegally pushed
+onto higher routing layers. A min-cost ﬂow-based reﬁnement
+was developed in [ 20] to further reduce the number of vias.
+Furthermore, Lee et al .[21] proposed an enhanced global
+router with layer assignment reﬁnement to reduce possible
+violations. Recently, Liu et al .[22], [23] solved the layer
+assignment problem through semideﬁnite model with a moreaccurate calculation of via costs; and Livramento et al .[24]
+targeted at optimizing timing paths through a network model.
+For slew optimization, repeaters/buffers insertions are widely
+adopted to ﬁx the potential slew violations [ 12], [13], [25].
+Zhang et al.[26] utilized an ILP approach to reconstruct the
+over-the-block steiner tree structure to improve slew.
+Existing layer assignment studies suffer from one or more
+of the following limitations.
+1) Most works only target at via number minimization, but
+no timing issues are considered. Since timing require-
+ments within a single net are usually different for
+different sinks, assigning all segments of a set of nets
+on higher metal layers is not the best use of critical
+metal layer resources. That is, intelligent layer assign-
+ment should not blindly assign all segments of a net
+to a set (a pair, for example) of higher metal layers.
+It should be aware of capacitive loading of individual
+segments within a net to achieve better timing with the
+limited available higher metal layer resources.
+2) In emerging technology nodes, the via delays contribute
+a non-negligible part of total interconnect delay. But the
+delay impact derived from vias is usually ignored in
+previous layer assignment works.
+3) During post routing stage, slew violations may cause
+buffering resources. There are limited works to avoid
+slew violations globally during layer assignment.
+4) The net-by-net strategy may lead to local optimality,
+i.e., for some nets the timings are over-optimized, while
+some other nets may have no enough resources in highlayers. Meanwhile, considering one edge at each time
+may lose potential optimality because the edge ordering
+could also affect the subsequent solutions.
+To close on timing for critical nets that need to go long
+distances, layer assignment needs to be controlled by multinet
+global optimization. For example, Fig. 2compares the delay(a) (b)
+Fig. 3. Sink slew distribution for benchmark adaptec2 . (a) Result by
+layer assignment solver NVM [ 18]. (b) Result by our TILA-S, where 1%
+most critical nets are reassigned layers.
+distributions of benchmark “ adaptec2 ” by conventional
+layer assignment solver [ 18] and our incremental timing-driven
+solution, while Fig. 3compares the slew distribution results.
+We can see that, since conventional layer assignment only
+targets at via minimization, the maximum delay and the max-
+imum slew can be very large. Since our timing-driven planner
+is with global view, the maximum delay can be much bet-
+ter, i.e., the normalized maximum delay can be reduced from
+144×105to 23×105. Meanwhile, the slew violations can also
+be reduced signiﬁcantly. The maximum slew decreases from
+12.74×105to 2.16×105.
+For very large high-performance circuits, either long com-
+putation times have to be accepted or routing quality must be
+compromised. Therefore, an incremental layer assignment to
+iteratively improve routing quality is a must. In this paper,
+we propose an incremental layer assignment framework tar-
+geting at timing optimization. Incremental optimizations ordesigns are very important in physical design and CAD ﬁeld to
+achieve good timing closure [ 27]. Fast incremental improve-
+ments are developed in different timing optimization stages,
+such as incremental clock scheduling [ 28], [29], incremental
+buffer insertion [ 30], and incremental clock tree synthesis [ 31].
+To further improve timing, incremental placement is also a
+very typical solution [ 32], [33]. Besides, there are several
+incremental routing studies (e.g., [ 34]) to introduce cheap and
+incremental topological reconstruction.
+To the best of our knowledge, this paper is the ﬁrst
+incremental layer assignment work integrating via delay and
+solving all the nets simultaneously. A multilayer global router
+can either route all nets directly on multilayer solution
+space [ 4], [5] or 2-D routing followed by post-stage layer
+assignment [ 6]–[9]. Note that as an incremental layer assign-
+ment solution, our tool can smoothly work with either type of
+global router. Our contributions are highlighted as follows.
+1) A mathematical formulation gives the layer assignment
+solutions with optimal total wire delays and via delays.
+2) A Lagrangian relaxation-based optimization iteratively
+improves the layer assignment solution.
+3) Lagrangian relaxation subproblem ( LRS )i ss o l v e dv i a
+min-cost ﬂow model that guarantees integer solutions
+due to inherent uni-modular property, thus, avoiding
+runtime extensive methods, such as ILP.
+4) An iterative Lagrangian relaxation-based slew opti-
+mization strategy is proposed to reduce the violations
+globally.
+5) A post slew optimization algorithm searches potential
+usable layers for ﬁxing local violations.
+6) Multiprocessing of K×Kpartitions of the whole chip
+provides runtime speed up.
+The remainder of this paper is organized as follows.
+Section IIprovides some preliminaries and the problem for-
+mulation. Section IIIgives mathematical formulation, and
+
+--- PAGE 3 ---
+LIU et al. : TILA-S VIOLATIONS 233
+(a) (b)
+Fig. 4. Layer design and grid models. (a) Design with four routing layers
+{M6,M7,M8,M9}. (b) Grid model with preferred routing directions.
+also proposes sequence of multithreaded min-cost ﬂow algo-
+rithm to achieve further speed-up. In addition, mitigating slew
+violations is discussed in this section. Section IVreports
+experimental results, followed by the conclusion in Section V .
+II. P RELIMINARIES AND PROBLEM FORMULATION
+In this section we introduce the graph model and the
+timing model applied in this paper. Then the problem formu-
+lation of timing-driven incremental layer assignment (TILA)
+is provided.
+A. Graph Model
+Similar to the 3-D global routing problem, layer assignment
+problem can be modeled on a 3-D grid graph, where each
+vertex represents a rectangular region of the chip, so called
+a global routing cell ( G-Cell), while each edge represents the
+boundary between two vertices. In the presence of multiple
+layers, the edges in the z-direction represent vias connecting
+different layers. Fig. 4(a) shows a grid graph for routing a
+circuit in multimetal layer manufacturing process. Each metal
+layer is dedicated to either horizontal or vertical wires. The
+corresponding 3-D grid graph is shown in Fig. 4(b).
+To model the capacity constraint, for each x/y-direction
+edge, we denote its maximum routing capacity as ce. Besides,
+the via capacity of each vertex, denoted by cv, is computed
+as in [ 35]. In brief, via capacity refers to the available space
+for vias passing through the cell, and is determined by the
+available routing capacity of those two x/y-direction edges
+connected with the vertex. Thus, this via capacity model helps
+to keep adequate routing space for vias through layers, and
+places the limits of wires on higher metal layers, which may
+result in wire delay degradation.
+B. Delay Model
+We are given a global routing of nets, where each net is a
+tree topology with one source and multiple sinks. Based on
+the topology, for each net we have a set of segments S. Here,
+we give an example of net model in Fig. 5, where each net
+contains two segments. To evaluate the timing of each net, we
+adopt Elmore delay model, which is widely used during inter-
+connect synthesis in physical design. The delay of a segment
+sion a layer l, denoted by de(i,l), is computed as follows:
+de(i,l)=Re(l)·(C(l)/2+Cdown(si)) (1)
+where Re(l)andC(l)refer to the edge resistance on layer l,
+and edge capacitance on layer l, respectively. Cdown(si)refers
+to the downstream capacitance of si. Note that the downstream
+capacitance of siis determined by the assigned layers of its
+all downstream segments. To calculate the downstream capac-
+itance for each si, we should traverse the net tree from sinksFig. 5. Example of net model.
+to source in a bottom-up manner. Therefore, the downstream
+capacitance of the source segment, i.e., the segment connected
+with the driver pin, should be calculated after all the other
+segments have obtained their downstream capacitances.
+For a via vmconnecting segments between layers landl+1,
+its delay can be calculated as follows:
+dv(vm,l)=Rv(l)·Cdown(vm). (2)
+Here, Rv(l)is the resistance of via between layers landl+1,
+andCdown(vm)is the downstream capacitance of the upstream
+segment connected to via vm. If the downstream capacitance
+of a via is equal to zero, then we assume the via delay is
+negligible.
+In addition, buffering can be considered in our delay model.
+As shown in Fig. 5,Cdown(s2)is equal to the input capaci-
+tance of the buffer. Because buffers are fabricated in siliconand have pins connected with a speciﬁed metal layer, integra-
+tion with buffers would affect the downstream capacitance for
+the corresponding pin. Meanwhile, buffering would also intro-
+duce buffer intrinsic delay and driving delay for each driving
+net. The intrinsic delay is dependent on the driving buffer,
+while the driving delay is in proportion to the downstream
+capacitance. Because capacitances of different layers vary less
+than resistances, we do not include the buffer driving delay
+in this paper. Therefore, through updating the downstreamcapacitances and including buffer intrinsic delay, our frame-
+work can handle timing optimization for both prebuffered and
+post-buffered designs.
+C. Slew Model
+Besides delay, our framework also considers slew computa-
+tion to reduce the potential slew violations. Since each routing
+net is a tree topology in essence, we traverse the tree in a
+breadth-ﬁrst manner from the driver to each sink and calcu-
+late the slew for each pin. For each segment, the input slew
+is represented by its upstream pin slew, and the output slew
+by its downstream pin slew. To calculate the output slew, we
+adopt PERI model, which has been shown to provide less
+than 1% error [ 36]. The calculation is given in ( 3), where
+Slw(p
+u(si)),Slw(pd(si))are the input and output slew of si,
+respectively, while Slw step(si)is the step slew
+Slw(pd(si))=/radicalBig
+Slw(pu(si))2+Slw step(si)2. (3)
+Based on PERI model, the segment output slew depends
+on both its input slew and step slew. The input slew is also
+the output slew of the upstream segment, so it can be obtained
+iteratively through ( 3). Regarding the step slew, we calculate it
+through the combination of PERI model and Bakoglu’s metric .
+It is proved to have error within 4% [ 36]. The calculation is
+s h o w ni n( 4), where l(si)is the layer on which siis assigned,
+andde(i,l)isElmore delay of segment sion layer l
+Slw step(si)=Slw step(i,l(si))=ln9·de(i,l(si)). (4)
+
+--- PAGE 4 ---
+234 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+Fig. 6. Example of timing driven layer assignment. In initial layer assignment
+netn3is timing critical net. Through resource releasing from nets n1andn2,
+the total timing gets improvement.
+With the calculated step slew, we can obtain the output slew
+for each segment. To see the impact of layer assignment, the
+output slew can be represented as a function of its input slew
+and the layer to be assigned
+Slw e(i,l(si))=/radicalBig
+Slw(pu(si))2+(ln9·de(i,l(si)))2.(5)
+Besides, via slew should also be considered during slew
+calculation and computed in a similar way as segment slew.Equation ( 6) gives the slew for via v
+mfrom layer lto layer
+l+1
+Slw v(vm,l+1)=/radicalBig
+Slw(pvm)2+(ln9·dv(vm,l))2.(6)
+In contrary to downstream capacitance calculation in a bottom-
+up manner, here we start from the segment connected withthe net driver. Then each segment and its connected via are
+traversed in a breadth-ﬁrst manner until every sink is reached.
+With this approach, we obtain the output slew for each net
+sink sequentially. If the sink slew exceeds a speciﬁed slew
+constraint, we assume there is a slew violation.
+D. Problem Formulation
+Based on the grid model and timing model discussed
+in the preceding section, we deﬁne the TILA problem as
+follows.
+Problem 1 ( TILA ):Given a global routing grid, a set of
+critical net segments and layer/via capacity information, TILA
+assigns each segment passing through an edge to a layer,
+so that layer assignment costs (weighted sum of segmentdelays, via delays, and slew violations) can be minimized,
+while the capacity constraints of each edge on each layer are
+satisﬁed.
+One instance of TILA problem with three nets is demon-
+strated in Fig. 6, where nets n
+1andn2are noncritical nets,
+while net n3is timing critical. Initially, net n3is assigned to
+lower layers. Since the routing resources are utilized by nets
+n1andn2,n3cannot be shufﬂed into higher layers to improve
+timing. Through a global layer reassignment, we are able toachieve a better timing assignment solution, where both n
+1
+andn2release high layer resources to n3.
+Naclerio et al. [37] proved that even if no timing is con-
+sidered, the decision version of layer assignment for via
+minimization is NP-complete. Thus, the decision version of
+TILA problem is NP-complete as well.TABLE I
+NOTATIONS USED IN THISPAPER
+III. TILA A LGORITHMS
+In this section, we introduce our framework to solve
+theTILA problem. First a mathematical formulation target-
+ing delay optimization will be given. Then a Lagrangian
+relaxation-based optimization methodology is proposed to
+solve this problem. After the delay optimization, a Lagrangian
+relaxation-based slew optimization is presented, followed by apost optimization stage. For convenience, some notations used
+in this section are listed in Table I.
+A. Mathematical Formulation
+The starting mathematical formulation of TILA problem is
+s h o w ni n( 7). In the objective function, the ﬁrst term is to
+calculate the cost from segments, while the second term is
+to calculate the cost from vias. Here, d
+e(i,j)is calculated
+through ( 1), and dv(i,p,k)is derived from ( 2)
+min/summationdisplay
+i∈SL/summationdisplay
+j=1de(i,j)·aij
++/summationdisplay
+(i,p)∈ExL/summationdisplay
+j=1L/summationdisplay
+q=1max(j,q)−1/summationdisplay
+k=min(j,q)dv(i,p,k)·aij·apq (7a)
+s.t./summationdisplay
+jaij=1,∀i∈[1,S] (7b)
+/summationdisplay
+si∈Se(i)aij≤ce(i,j),∀e∈E,∀j∈[1,L] (7c)
+/summationdisplay
+(i,p)∈Ex(g)/summationdisplay
+min(j,q)≤k<max(j,q)aij·apq≤cg(k)
+∀g∈G,∀k∈(1,L) (7d)
+aijis binary . (7e)
+Constraint ( 7b) is to ensure that each segment of nets would
+be assigned to one and only one layer. Each edge e∈Eis
+associated with one capacity ce(i,j), and constraint ( 7c)i sf o r
+the edge capacity of each layer. Constraint ( 7d)i sf o rt h ev i a
+capacity in each layer, which restricts the available via capacity
+for each layer at certain grid position.
+
+--- PAGE 5 ---
+LIU et al. : TILA-S VIOLATIONS 235
+First, we show that if each Cdown(si)is constant, the TILA
+can be formulated as an ILP, then a mature ILP solver is pos-sible to be applied. Here, C
+down(si)is downstream capacitance
+of segment si. We can use a Boolean variable γij,pqto replace
+each nonlinear term aij·apq. Then, ( 7) can be transferred into
+ILP through introducing the following artiﬁcial constraints:
+/braceleftbigg
+aij+apq≤γij,pq+1
+aij≥γij,pq,apq≥γij,pq.(8)
+Due to the computational complexity, ILP formulation
+suffers from serious runtime overhead, especially for those
+practical routing test cases. A popular speedup technique is to
+relax the ILP into linear programming (LP) by removing the
+constraint ( 7e). It is obvious that the LP solution provides a
+lower bound to the original ILP formulation. We observe that
+the LP solution would be like this: each aijis assigned to 0 .5
+and each γij,pqis 0. By this way, all the constraints are sat-
+isﬁed, and the objective function is minimized. However, all
+these 0 .5 values to aijprovide no useful information in guiding
+the layer assignment, as we prefer each aijcloses to either 0
+or 1. In other words, the LP relaxation is hard to provide rea-
+sonable good solution. Instead of expensive ILP formulation
+or its LP relaxation, our framework proposes a Lagrangian
+relaxation-based algorithm to solve the original ( 7).
+B. Lagrangian Relaxation-Based Optimization
+Lagrangian relaxation [ 38] is a technique solving optimiza-
+tion problems with difﬁcult constraints, where some or all hard
+constraints are moved into objective function. In the updatedobjective function, each new term is multiplied with a constant
+known as Lagrange multiplier (LM). Our idea is to relax the
+via capacity constraint ( 7d) and incorporate it into the objec-
+tive function. We specify each a
+ij·apqa non-negative LM
+λij,pq, and move the constraint into objective function. The
+modiﬁed formula is called LRS ,a ss h o w ni n( 9). Through
+this relaxation methodology, via capacity overﬂow is handled
+with timing optimization simultaneously
+min/summationdisplay
+i∈SL/summationdisplay
+j=1de(i,j)·aij
++/summationdisplay
+(i,p)∈ExL/summationdisplay
+j=1L/summationdisplay
+q=1max(j,q)−1/summationdisplay
+k=min(j,q)dv(i,p,k)·aij·apq
++/summationdisplay
+(i,p)∈Exλij,pq(aij·apq−cg(k))
+s.t. ( 7b),(7c),(7e). (9)
+It is known that for any ﬁxed set of LM λij,pq, the optimal
+result to the LRS problem is smaller or equal to the optimal
+solution of the original ( 7)[38]. That is, the original formula-
+tion is the primal problem and the LM optimization is the dual
+problem. Therefore, the Lagrangian dual problem ( LDP )i st o
+maximize the minimum value obtained for the LRS problem
+by updating LMs accordingly.
+Algorithm 1gives a high level description of our Lagrangian
+relaxation-based framework to the TILA problem. The inputs
+are an initial layer assignment solution and a critical net ratio
+valueα. Based on the αvalue we select some critical nets and
+noncritical nets (line 1). All the segments belonging to these
+(selected critical and noncritical) nets are reassigned layers
+by our incremental framework. Please refer to Section III-D
+for more details of our critical and noncritical net selection.Algorithm 1 TILA
+Require: Initial layer assignment solution;
+Require: Critical net ratio α;
+1:Select all segments based on α; ⊿Section III-D
+2:Initialize Cdown(si)for each segment si;
+3:Initialize LMs;
+4:while not converged do
+5: SolveLRS ; ⊿Section III-C
+6: Update Cdown(si)for all si;
+7: Update LMs;
+8:end while
+Based on the initial layer assignment solution, we initialize
+all the Cdown(si)for each selected segment si(line 2). The
+LMs are also initialized in line 3. In our implementation, the
+initial values of all LMs are set to 2000. Our framework iter-
+atively solves a set of LRS , with ﬁxed LM values (lines 4–8).
+In solving LRS , we minimize the objective function in ( 9)
+based on the current set of LMs. The details of solving LRS
+are discussed in Section III-C . After solving each LRS ,w e
+recalculate the downstream capacitances of all the segmentsC
+down(si)based on ( 1) (line 6). We use a subgradient-based
+algorithm [ 39] to update the LMs to maximize LDP (line 7).
+In more details, the LM in the current iteration is dependent
+on the LM from the last iteration λ/prime
+i,j,p,q, the step length θijpq,
+and the available resources
+λi,j,p,q=λ/prime
+i,j,p,q+θijpq·/parenleftbig
+aij·apq−cg/parenrightbig
+. (10)
+The available via resources can be obtained directly by updat-
+ing the current via capacity as in [ 35]. To decide the step
+length, we adopt the classic calculation as follows:
+θijpq=φ·/bracketleftbig
+UB−L/parenleftbig
+λi,j,p,q/parenrightbig/bracketrightbig
+/vextenddouble/vextenddouble/parenleftbig
+aij·apq−cg/parenrightbig/vextenddouble/vextenddouble2. (11)
+B a s e do n( 11), UB refers to the upper bound of the total costs
+of via vand segments connecting to v, while L(λi,j,p,q)refers
+to the current total costs. φis the scaling factor traditionally
+from 2 to 0, and here we choose it as 1 for convenience.
+Through this updating procedure, LMs help to ﬁx the potential
+via violations. In our implementation, the iteration in line 4
+will end if one of the following two conditions is satisﬁed:
+either the iteration number is larger than 20; or both the wire
+delay improvement and the via delay improvement are lessthan a prespeciﬁed fraction.
+C. Solving Lagrangian Subproblem
+Through removing the constant items and reorganizing
+objective function of ( 9), we rewrite LRS into
+minS/summationdisplay
+i=1L/summationdisplay
+j=1c(i,j)·ai,j+/summationdisplay
+(i,p)∈ExL/summationdisplay
+j=1L/summationdisplay
+q=1c(i,j,p,q)·aij·apq
+s.t. ( 7b),(7c),(7e) (12)
+where
+/braceleftbiggc(i,j) =de(i,j)
+c(i,j,p,q)=/summationtextmax(j,q)−1
+k=min(j,q)dv(i,p,k)+λij,pq.
+Theorem 1: F o ras e to fﬁ x e d λij,pq,LRS isNP-hard.
+Due to space limit, the detailed proof is omitted. Because
+of nonlinear term aij·apq, the proof can be through a reduc-
+tion from quadratic assignment problem [ 40]. In addition,
+
+--- PAGE 6 ---
+236 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+Fig. 7. Example of min-cost ﬂow model.
+unless P=NP, the quadratic assignment problem cannot be
+approximated in polynomial time within some ﬁnite approxi-
+mation ratio [ 41]. Inspired by McCormick envelops, we prefer
+to linearize the term aij·apq
+c(i,j,p,q)·aij·apq≈c(i,j,p,q)·/parenleftBig
+a/prime
+pq·aij+a/prime
+ij·apq/parenrightBig
+(13)
+where a/prime
+pqis the value of apqin previous iteration, and a/prime
+ijis
+the value of aijin previous iteration. This linearization is based
+on the segment assignment of the last iteration. Since LRS is
+solved iteratively through updating LMs, this approximation is
+acceptable. Taking a18·a29as an instance, where a/prime
+18,a/prime
+29are
+1, we can obtain that segments s1ands2are assigned on layers
+8 and 9 in the previous iteration, respectively. This means that
+segments s1ands2should belong to critical nets because they
+have been assigned on high metal layers by our framework.Thus, in later iterations, when considering the assignment of
+segment s
+1, we assume that segment s2is assigned on layer
+9, and vice versa, according to ( 13). In this manner, segments
+s1and s2are probable to be assigned on high metal layers
+as before. Since each critical segment has a tendency to be
+assigned on high metal layers, the problem converges after
+several iterations.
+Through the linearization technique in ( 13), the objective
+function in ( 12) is a weighted sum of all the aij. We will
+show that the linearized LRS can be solved through a min-
+cost network ﬂow model. The basic idea is that the weighted
+sum of all the aijcan be viewed as several assignments from
+segments to layers, while the weight of each aijis the cost to
+assign segment ito layer j. Constraints ( 7b) and ( 7c) can be
+integrated into the ﬂow model through speciﬁed edge capacity.
+Constraint ( 7e) is satisﬁed due to the inherent uni-modular
+property of min-cost network ﬂow [ 39].
+An example of such min-cost ﬂow model is illustrated in
+Fig. 7. Given four different segments s1,s2,s3,s4and several
+edges, we build up a directed graph G=(V,E)to represent
+the layer assignment relationships. The vertex set Vincludes
+four parts: 1) start vertex s; 2) segment vertices VS; 3) layer
+vertices VL; and 4) end vertex t. Here, both start and end
+vertices are pseudo vertices. Segment vertices VSrepresent a
+collection of segments to be assigned, where the collection size
+is equal to the number of segments. Similarly, a layer vertex in
+VLrepresents a layer on which a segment can be reassigned.
+The edge set Eis composed of three sets of edges: 1) {s→
+VS};2 ){VS→VL}; and 3) {VL→t}. Notably, here the edge
+setErepresents the edges in the network ﬂow, while the layer
+vertices represent the layers of edges in the global routing grid
+model. We deﬁne all the edge costs as follows: the cost of one
+edge from VStoVLis the cost of assigning the segment to
+corresponding layer; the costs of all other edges are set to 0.
+We deﬁne all the edge capacities as follows: the capacity of(a) (b)
+Fig. 8. Our parallel scheme to support multithreading computing on K×K
+partitions. (Here K=4). (a) Parallel pattern 1. (b) Parallel pattern 2.
+one edge from VLto node tis the capacity of the corresponding
+edge in the routing grid model; while the capacities of all
+other edges are set to 1. Then edge capacity constraint can be
+satisﬁed by the capacity of edge from VLto node t, and the
+capacity from node stoVSguarantees that one segment can
+just be assigned on one layer. As shown in Fig. 7, segment s1
+can be assigned on either layer 6 or 8 of edge 1. The numbers
+shown in VLvertices indicate the speciﬁed layer of this edge
+and the edge index, respectively. The corresponding nets are
+given in Fig. 5, where we can see that segment s1shares one
+edge with s3for resource competition. Meanwhile, segment
+s4has a different routing direction with the other segments
+so it has to be assigned on other layers. In this example, we
+assume that each segment passes through one edge with its
+length equal to the grid size, as shown in Fig. 5. For a segment
+passing through multiple edges, we prefer to split it into a setof subsegments, and each subsegment has the same length
+as the grid size. We construct the ﬂow graph, where each
+subsegment has its own assigning cost, and the number of
+subsegments to be assigned on one layer is also constrained
+by the layer node.
+D. Critical and Noncritical Net Selection
+Given an input ratio value α, our framework would automat-
+ically identify α% of the total nets as critical nets, while other
+α% of the total nets as noncritical nets. Both the selected crit-
+ical nets and the selected noncritical nets would be reassigned
+layers. The motivation of critical net selection is to reassign
+their layers to improve timing, while the motivation of non-
+critical net selection is to release some high layer resourcesto the critical nets. By this way, our ﬂow is able to overcome
+the limitation of any net order.
+To identify all the critical nets can be trivial: ﬁrst all the net
+timing costs in original layer assignment are calculated, and
+then the α% of worst delays are selected. Yet, noncritical net
+selection is not so straightforward, as randomly selecting α%
+of best timing nets may not be beneﬁcial to critical net timing.
+In our implementation, we check the 2 ·αbest timing nets to
+associate each net with a score to indicate their overlappingresources with critical nets. Meanwhile, if there is an overlap
+with critical nets, the assigned layer of this short net should be
+higher than the lowest layer of these critical nets. Otherwise,
+it is not regarded as an effective overlap. Then we select half
+of them with the best scores as noncritical nets.
+E. Parallel Scheme
+Our framework supports parallel scheme by dividing the
+global routing graph into K×Kparts. An example of such
+division is illustrated in Fig. 8(a), where each division is solved
+separately and K=4. To ensure each segment to be solved in
+
+--- PAGE 7 ---
+LIU et al. : TILA-S VIOLATIONS 237
+Fig. 9. Overall timing optimization ﬂow.
+only one partition, for those crossing boundaries of partitions,
+they are assigned in the same partition as its geometric center.
+The reason of such division is twofold. First, our Lagrangian
+relaxation-based optimization is to solve a set of min-cost ﬂow
+models, as discussed in Sections III-B andIII-C . The runtime
+complexity to solve a single ﬂow model is O(|V|·|E|), where
+|V|and|E|are the vertex number and the edge number of the
+graph. Dividing the whole problem into a set of subproblems
+can achieve signiﬁcant speed-up. In addition, multithreading
+is applied to provide further speed-up. Second, inspired by
+the Gauss–Seidel method [ 42], when one thread is solving
+ﬂow model in one partition, the most recently updated results
+by peer threads are taken into account, even if the updating
+occurs in the current iteration. Besides, we propose a moregeneral type of parallel pattern suitable for any K×Kpar-
+tition, as in Fig. 8(b). In this example, neighboring threads
+start in inverse directions and avoid operating on neighboring
+partitions simultaneously as much as possible. After solving
+different partitions, we synchronize the newly updated layer
+assignment results to eliminate the potential conﬂicts.
+F . Iterative Slew Optimization
+During timing closure, slew violations are important per-
+formance metrics that may cause a huge demand for
+buffering resources. Thus, we should also focus on reduc-ing slew violations besides delay optimization. Fig. 9depicts
+the overall algorithm ﬂow, which mainly consists of two
+stages: 1) delay optimization and 2) slew optimization. The
+details of delay optimization are already introduced from
+Sections III-B toIII-E . As discussed in Section II-C,s e g -
+ment step slew is in proportion to its delay. With the constant
+input slew, the higher layer this segment is assigned, the fewer
+output slew can be obtained. Therefore, delay optimization
+is deemed to mitigate slew violations. Nevertheless, segment
+delay optimization mainly considers the layer assignments of
+its downstream segments due to the existence of downstreamcapacitance, but neglects its upstream segments. Since layer
+assignments of the upstream segments affect the segment input
+slew, the upstream segments should also be taken into accounts.
+An example is given in Fig. 10. Here, we assume that both
+netn
+1and net n2are critical while there is only one available
+routing capacity for each edge, so segments s1ands2should
+compete for the layer resources. Regarding delay optimization,
+segment s2is likely to be assigned on a higher layer because
+it owes a larger downstream capacitance; while in fact, seg-ment s
+1should be placed on a higher layer because a longer
+path may introduce slew violations. Thus, after our slew opti-
+mization ﬂow, segment s1will be assigned a higher priority
+on a higher layer. The main reason is that slew optimization
+considers both upstream segments and downstream segments.
+In this manner, slew optimization has a different impact onFig. 10. Example of difference between delay and slew optimization.
+TABLE II
+NOTATIONS USED FOR SLEW MODEL
+assignment of critical nets in comparison to delay optimiza-
+tion. The detailed reasons are twofold: ﬁrst, critical nets can be
+selected in a different way during delay and slew optimization.
+In the stage of slew improvement, these nets exceeding slew
+constraints are to be selected; however, in the ﬁrst stage we
+mark these nets with higher total delays as critical nets. This
+may induce potential discrepancies for nets to be optimized.
+Second, delay improvement targets at total delay reduction,
+while slew improvement targets at slew violations reduction.
+Due to different optimal objectives, assigning costs for bothdelay and slew optimization may lead to a tradeoff based on
+their weights. Considering the assigning differences of s
+1and
+s2in Fig. 10, possible oscillation may be introduced by setting
+different weights to delay and slew optimization. Therefore,
+due to the differences of selected nets and optimal objectives,
+we prefer to target delay and slew separately, and reduce slew
+violations globally as a second stage.
+Fig. 9also outlines the slew optimization ﬂow, whose input
+is the assignment result after delay optimization. The slew
+optimization consists of two steps: 1) iterative slew optimiza-
+tion and 2) post greedy optimization. This section focuses onthe ﬁrst step to reduce slew violations based on ﬂow model,
+while Section III-G provides the details of post slew optimiza-
+tion. Some notations used in slew optimization are listed in
+Table II. In the iterative ﬂow, a part of critical and noncritical
+nets are selected for optimization. To calculate the net criti-
+cality, we divide the net into a set of paths, and calculate the
+sink slew of each path. If the sink slew exceeds the slew con-
+straint, this path is deﬁned as a critical path, i.e., P
+critical , and
+the exceptional slew is counted as critical value. Meanwhile,segment input slews are initialized based on the input result
+and then we reassign these nets through the iteration-based
+optimization. When the number of slew violations converges
+to a certain ratio, the iteration-based optimization stops.
+Now, we go over the details about how to solve the problem
+through min-cost ﬂow model. First all the segments on critical
+
+--- PAGE 8 ---
+238 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+paths are considered because their layer assignments affect
+the path sink slew. During slew optimization, we lower theslew constraint by 5% in order to leave enough slew slacks.
+Equation ( 14) gives the slew constraint
+Slw(p
+d(si))≤0.95·Slw c, i∈Pcritical (14)
+where Slw (pd(si))is the segment output slew, and Slw cis the
+slew constraint. To solve this problem, we relax ( 14) through
+Lagrangian relaxation by moving the slew calculation into the
+objective function, and eliminate all the 0 .95·Slw cbecause
+they are constants. Equation ( 15) provides the slew optimiza-
+tion formulation, where each segment slew is multiplied with
+a Lagrangian multiplier (LM), i.e., βij, which is set to 1 as the
+initial value
+min/summationdisplay
+i∈PcriticalL/summationdisplay
+j=1βij·Slw e(i,j)·aij
+s.t. ( 7b)−(7e). (15)
+During each iteration, LMs are updated as
+βij=β/prime
+ij·/radicalBigg
+Slw sink(Pcritical)
+Slw c(16)
+where β/prime
+ijis the LM in previous iteration, and Slw sink(Pcritical)
+is the sink slew of critical path Pcritical . With the considera-
+tion of sink slew, we impose more weights on longer paths.
+Therefore, in the example of Fig. 10, segment s1has a higher
+priority than s2.
+Similar with ( 7), (15) is solvable through ILP because we
+can obtain Slw e(i,j)based on the last iteration. Still, we incor-
+porate the via capacity constraints into the objective function
+with the same linearization method as in ( 13). Ultimately, the
+problem can be formulated as a weighted sum of aijs and
+solved through min-cost max-ﬂow model. After solving theproblem in each iteration, we update the input slews and check
+if there is a convergence of slew violations. If the improve-
+ment is below a certain ratio, then this ﬂow terminates. In
+summary, this algorithm provides a slew targeted optimization
+because it considers both upstream and downstream segments.
+Meanwhile, more emphasis is placed on critical paths by
+taking sink slews into accounts.
+Based on the slew model, segment input slew affects output
+slew directly, but during each iteration, we obtain the inputslew based on the last iteration, which may introduce slew
+discrepancies. Therefore, we implement a post slew optimiza-
+tion algorithm, which focuses on ﬁxing local violations while
+considering current layer assignments of the whole path. The
+details of this algorithm are given in Section III-G .
+G. Post Slew Optimization
+In this section, we propose a post slew optimization algo-
+rithm to further reduce slew violations. The pseudo code is
+shown in Algorithm 2. Based on the current results, we tra-
+verse each net to check if there exist slew violations. For those
+nets with violations, they are saved in a net set, i.e., N
+slw, and
+sorted in the descending order of slew violations (line 2). The
+net with the highest priority is the one with the most segmentscausing slew violations. To cope with slew violations, we start
+from the ﬁrst segment on the critical path (line 4), and adjust
+the layer assignment of each segment s
+ithrough two steps
+(lines 5–31).
+First, if there is any available routing capacity for sion
+higher layers (line 7) and its segment slew can be improvedAlgorithm 2 Post Slew Optimization Algorithm
+Require: Current layer assignment solution;
+1:Save all slew critical nets in Nslw;
+2:Sort nets in the descending order of slew violations;
+3:foreach net n∈Nslwdo
+4: foreach si∈Pcritical do
+5: Initialize Slwimp=0;
+6: foreach l∈e(si)do
+7: ifRouting capacity exists for layer lthen
+8: ifδSlw(i,l)≥Slwimpand OV ≤Rathen
+9: Update ltemp andSlwimp;
+10: end if
+11: end if
+12: end for
+13: Assign sionltemp;
+14: ifNoltemp is found then
+15: foreach noncritical spone(si)do
+16: ifδSlw(i,l(sp))≤0then
+17: Continue;
+18: end if
+19: δSlwip=δSlw(i,l(sp))+δSlw(p,l(si));
+20: ifδSlwip≥Slwimpand OV ≤Rathen
+21: ifSlwn(sp)≤α·Slwcthen
+22: Update stemp andSlwimp;
+23: end if
+24: end if
+25: end for
+26: Switch layers between siandstemp;
+27: Update Slwforn(si)andn(stemp);
+28: end if
+29: ifSlwsink(Pcritical)≤SlwcorSlw(i,l/prime)≥Slwcthen
+30: break;
+31: end if
+32: end for
+33:end for
+(line 8), we record the improvement and mark this layer as a
+candidate (line 9). Meanwhile, the induced via capacity vio-
+lations cannot exceed a given ratio, Ra. After traversing eachpossible layer, the layer with the most improvement is selected
+fors
+ito assign (line 13). In this way, the sink slews of other
+nets are not affected while the current segment output slew is
+improved. However, if no available layer is found, a second
+step is required (lines 14–28).
+In the second step, we search for a noncritical segment on
+the same edge with si. When exchanging its layer with seg-
+ment si, we would not degrade its slew much while improving
+the output slew of si. In order to ﬁnd this segment, we tra-
+verse each noncritical segment spthat is assigned on a layer
+higher than l(si)and able to bring slew improvements for si
+(lines 16–18). Then the slew improvement is calculated by
+switching the layers of segment siand segment sp(line 19).
+If the improvement outperforms the current improvement, we
+signify this segment as stemp, and record its layer (lines 20–24).
+Here, we also take into accounts the net which segment sp
+belongs to. When its sink slew is close to the given slew con-
+straint, then segment spwill not be considered as an exchange
+candidate. After traversing each segment on higher layers, we
+switch the assigned layers of segments siandstempand update
+the slews of their nets (lines 26 and 27). When the slew viola-
+tion of Pcritical has been ﬁxed, then we continue to ﬁx the next
+net in Nslw. Besides, if a segment has already exceeded the
+slew constraint, we will skip the remaining segments in this net
+because there is no further optimization space for sink slews
+of this net. By this way we can save the runtime overhead
+
+--- PAGE 9 ---
+LIU et al. : TILA-S VIOLATIONS 239
+(a) (b) (c)
+Fig. 11. Performance impact on different ratio values. Impact of ratio on (a) maximum delay, (b) average delay, and (c) runtime.
+TABLE III
+NORMALIZED CAPACITANCE AND RESISTANCE
+(lines 29–31). The algorithm ends until all nets in Nslware
+traversed. In comparison to slew optimization in Section III-F ,
+this algorithm adjusts the layer assignment of segments based
+on their real input slew, thus providing a more accurate slew
+optimization. Meanwhile, if there are only a few slew critical
+nets, it is efﬁcient to ﬁx the violations through this algorithm.
+IV . E XPERIMENTAL RESULTS
+We implemented the proposed framework in C++, and
+tested it on a Linux machine with 2 .9 GHz Intel Core and
+192 GB memory. We selected open source graph library
+LEMON [ 43] as our min-cost network ﬂow solver, and utilized
+OpenMP [ 44] for parallel computing. In our implementation,
+the default Kis set to 6, and the default thread number is set
+to 6.
+A. Evaluation on ISPD 2008 Benchmarks
+In the ﬁrst experiment, we evaluate our framework on ISPD
+2008 benchmarks [ 45]. The NCTU-GR 2.0 [ 9] is utilized
+to generate the initial global routing solutions. The initial
+layer assignment results are from negotiation-based via min-
+imization (NVM) [ 18], which is targeting at via number and
+overﬂow minimization. Our framework is tested the effective-
+ness to incrementally optimize the timing. To calculate the
+wire delay in ( 1) and via delay in ( 2), all the metal wire
+resistances, metal wire capacitances, and via resistances are
+listed in Table III. Column “C” lists the capacitance. Columns
+“R” list the resistances for wire layers and via layers, respec-tively. The resistances and capacitances of wires are directly
+from [ 11], while the via resistance values are normalized from
+industry settings in advanced technology nodes. Since ISPD
+2008 benchmarks do not provide the input capacitance and
+output resistance values of sinks, here we assume they are
+zero.Table IVcompares NVM [ 18] with our incremental layer
+assignment tools TILA-1% and TILA-5%. NVM provides aminimum number of vias during layer assignment with very
+low runtime overhead. In “TILA-1%” and “TILA-5%” the
+ratio value αare set to 1% and 5%, respectively. That is,
+in TILA-1%, 1% of timing critical nets and 1% of noncrit-
+ical nets are reassigned layers. In TILA-5%, 5% of timing
+critical nets and 5% of noncritical nets are reassigned lay-
+ers. For each methodology, columns “OE#,” “OV#,” “ D
+avg,”
+“Dmax,” and “via#” list the resulting edge overﬂow, via over-
+ﬂow number, average delay, maximum delay, and total vianumber, separately. Here, the calculation of via overﬂow is
+described in [ 35]. Besides, “CPU(s)” reports the runtime in
+seconds for both NVM and TILA. We do not test our tools
+on test case newblue3 as NCTU-GR [ 9] cannot generate a
+legal global routing solution, where the number of segments
+passing one edge in 2-D exceeds the total edge capacities. We
+also cannot report the results from another recent work [ 19],
+as for this benchmark suite their binary gets assertion fault
+before dumping out results.
+From Table IVwe can see that in TILA-1%, when 1% of the
+most critical nets are shufﬂed layers, maximum delay can be
+reduced by 53% on the ISPD 2008 benchmarks. Meanwhile,
+the overﬂow number and the average delay are reduced by 3%
+and 10%, respectively. The penalty of such timing improve-
+ment is that the via number is increased by only 3%. On
+the average, TILA-1% requires around 409 s for each test
+case. Compared with fast net-by-net solver NVM, although
+our planner solves a global optimization problem, its runtimesare reasonable. In TILA-5%, when 5% of the most critical nets
+are reassigned layers, the maximum delay is reduced by 53%.
+Meanwhile, the overﬂow number and the average delay are
+reduced by 3% and 19%, respectively. The penalty of TILA-
+5% is that the via number increases by 11%. From Table IVwe
+can see that even small amount of critical nets (e.g., 1%) are
+considered, the maximum delay can be effectively optimized.
+When more nets are inputted, better average delay and less
+overﬂow number are expected. We pay a penalty of increasing
+via counts to achieve better timing results with more released
+nets. Meanwhile, runtime shows a slight increase with morereassigned nets because of the larger problem size. In addition,
+our framework is with good scalability, i.e., with problem size
+increases ﬁvefold, the runtime of TILA-5% is just around one
+and half times of TILA-1%.
+Critical net ratio αis a user-deﬁned parameter to control
+how many nets are released to incremental layer assignment.
+In Table IV, ratio αis set to 1% and 5%. Fig. 11analyzes the
+impact of ratio value to the performance of incremental layer
+assignment framework. Fig. 11(a) shows the impact on the
+maximum delay, where we can see that the maximum delays
+are kept the same. This means for these test cases, releasing
+
+--- PAGE 10 ---
+240 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+TABLE IV
+PERFORMANCE COMPARISONS ON ISPD 2008 B ENCHMARKS
+(a) (b) (c)
+Fig. 12. Evaluation thread number impact on three test cases in ISPD 2008 benchmark suite. Impact on (a) maximum delay, (b) average delay, and (c) runti me.
+1% of critical nets is enough for maximum delay optimization.
+Fig. 11(b) shows the impact on the average delay, where we
+can see increasing the ratio value can slightly improve the
+average delay. Fig. 11(c) is the impact on the runtime, where
+we can see that the runtime increases along with the increase
+of ratio value. From these ﬁgures we can see that the ratio
+value can provide a tradeoff between average delay and thespeed of our tool.
+Our incremental layer assignment utilizes OpenMP [ 44]t o
+implement multithreading. Fig. 12analyzes the performance
+of our framework under different partition and thread numbers.
+Thread 1 corresponds to 1 ×1 partition, thread 2 corresponds
+to 2×2 partitions, and so on. With more partitions, the size
+of network ﬂow model is reduced quadratically thus beneﬁt-
+ing the runtime signiﬁcantly together with multithreads. From
+Fig.12(a) and (b) we can see that the impact of thread number
+on both maximum delay and average delay is insigniﬁcant.
+From Fig. 12(c) we can observe that more thread number
+can achieve more speed-ups. However, when thread number
+is larger or equal to 6, the beneﬁt to runtime is not clear.
+Therefore, in our implementation the thread number is set to 6.
+To demonstrate the beneﬁt of solving the problem in a
+global manner, we implement a greedy strategy to assign seg-
+ments in a net-by-net manner. All the reassigned nets are
+sorted based on their timing priorities so that a more criticalnet has a higher priority for resources. For each net, segments
+are traversed sequentially and layers are selected based on the
+same costs as that in min-cost max-ﬂow network. Here, we
+release 1% critical nets and 1% noncritical nets. The results are
+shown in Fig. 13. Observe that for both average and maximum
+delay TILA can achieve slightly better results compared with
+the greedy method. The main reason is that the greedy method
+assigns higher priorities to those critical nets so that they areable to utilize higher layer resources. Thus, signiﬁcant timing
+optimization can also be achieved through this greedy method-
+ology. Nevertheless, they sacriﬁce the via capacity violations
+due to their preferences to high layers. Regarding runtime, as
+s h o w ni nF i g . 13(d), due to the net-by-net scheme, the greedy
+method is faster than TILA. Therefore, to control timing opti-
+mization and capacity constraints in a reasonable manner, aglobal optimization engine is more promising.
+B. Evaluation on 20 nm Industry Benchmarks
+In the second experiment, we test our incremental layer
+assignment framework on eight 20 nm industry test cases
+(Industry1 –Industry8 ). We called an industry tool to
+generate initial global routing and layer assignment solutions.
+Different from the preceding experiment, here we use indus-
+try resistance and capacitance values to calculate the wire
+delays and the via delays. Table Vlists the details of per-
+formance evaluation, where for each method columns OV#,
+D
+avg,Dmax, and via# provide the overﬂow number, average
+delay, maximum delay, and total via number. Since the critical
+nets are provided in the benchmarks, the critical and noncrit-
+ical selection phases are skipped in this benchmark suite. We
+can see that compared with industry layer assignment solu-
+tion, our framework can achieve 60% maximum delay and
+34% average delay improvement. The total via number is
+very similar to the initial solution, and the factors are as fol-lows: ﬁrst, critical segments are assigned on high metal layers
+while noncritical segments are assigned on low layers with
+their neighboring segments. Few vias will be induced for those
+connecting segments are on close layers. Second, via delays
+are also included in our mathematical formulation, which also
+helps to control the via counts. Finally, industrial benchmarks
+
+--- PAGE 11 ---
+LIU et al. : TILA-S VIOLATIONS 241
+(a) (b)
+(c) (d)
+Fig. 13. Comparison between greedy methodology and TILA on some small test cases. (a) On average delay. (b) On maximum delay. (c) On via overﬂow.
+(d) On runtime.
+TABLE V
+PERFORMANCE COMPARISONS ON 20 nm I NDUSTRY BENCHMARKS
+provide an even assignment of segments through all the layers.
+This provides us potential spaces for via counts optimiza-
+tion. Besides, the initial solution is with zero overﬂow, andour framework can also maintain such zero overﬂow perfor-
+mance. In summary, from Table Vwe can see our incremental
+layer assignment framework can achieve signiﬁcant timing
+improvement.
+C. Slew Comparisons on ISPD and 20 nm
+Industry Benchmarks
+In this section, we compare TILA with slew optimization
+(TILA-S) against TILA. Still, the effectiveness is veriﬁed by
+both ISPD and industry benchmarks with slew constraints. For
+ISPD benchmarks, the problem sizes are so different that one
+single constraint is not applicable to all benchmarks. Thus,
+we set the slew constraint of each benchmark as ﬁve times its
+initial average delay as shown in Table IV. In this way, the
+initial number of slew violations is in proportion to the size
+of each benchmark. However, the slew constraints for industrybenchmarks are given based on industrial settings.
+Table VIlists the results for ISPD benchmarks by compar-
+ing TILA-S-1% with TILA-1% while releasing 1%. Besides
+the performance metrics shown in Table IV, we introduce an
+additional column “SV#” which gives the number of slew
+violations, and the second column lists the initial number ofviolations. TILA-1% provides the intermediate results after
+delay optimization, while TILA-S-1% shows the ﬁnal results.
+We can see that TILA-1% is able to reduce the slew viola-tions signiﬁcantly from 6 .89×10
+4to 3.57×104, because
+delay optimization also beneﬁts slew violations considering
+the downstream segments. However, with the slew targeted
+optimization, this number can further be reduced by 48%.
+Meanwhile, average delay also decreases by 2%, which shows
+that slew optimization can also beneﬁt delay slightly. The
+maximum delay keeps similar with TILA, because its opti-
+mization space is limited after delay optimization. For vias
+and violations, there is no obvious difference between TILA-S and TILA. The main penalty of TILA-S is the 69% increase
+of runtime due to additional two-stage slew optimization.
+Based on the results, we observe that TILA-S can handle
+slew violations efﬁciently while keeping similar delay and via
+performance.
+Fig. 14shows the effect of adopting post slew optimization
+for some small cases of ISPD 2008 benchmarks. It is shown
+that the post slew optimization stage improves the number of
+slew violations slightly without affecting average delay andmaximum delay. The main reason is that during selection of
+switching candidate segments, we take its current slew into
+consideration. Once the candidate is selected with the smallest
+slew degradation, its impact on delay is also negligible because
+slew is closely related with delay.
+
+--- PAGE 12 ---
+242 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+TABLE VI
+COMPARISONS ON ISPD 2008 B ENCHMARKS FOR SLEW OPTIMIZATION
+(a) (b) (c)
+Fig. 14. Comparison between with and without post slew optimization stage on some small test cases. (a) On average delay. (b) On maximum delay.(c) On slew violations.
+(a) (b)
+Fig. 15. Convergence with iteration number of TILA-S on some small test
+cases. (a) On average delay. (b) On slew violations.
+To illustrate the timing convergence of our iterative frame-
+work, we relax the convergence criteria for delay and slew
+optimization, and record the average delay and slew viola-
+tions for each iteration till the ﬁfth iteration in Fig. 15.T h e
+0th iteration corresponds to the initial solution, where we can
+see a clear convergence after ﬁrst two iterations.
+As stated in Sections III-F andIII-G , our slew optimization
+reduces slew violations and beneﬁts buffering overheads. To
+show this effect, we measure the number of buffers we may
+adopt for ISPD benchmarks in Fig. 16. Here, we utilize a top-
+down algorithm to insert buffers in a net-by-net manner. For
+each net with slew violations, we traverse from its driver and
+insert a buffer when there is a slew violation; meanwhile, weFig. 16. Buffering overhead saving with slew optimization.
+assume the input slew of each net and the output slew fromthe buffer are both equal to 0. After traversing one net, we
+can obtain the number of buffers used in this net to ﬁx the
+violations. It is shown that the average buffering cost can be
+reduced from 9258 to 7586 in Fig. 16. Therefore, our post
+slew-targeted optimization helps to reduce the buffering over-
+head, and is also able to provide an estimate of buffering costs
+at prebuffering stage.
+For the 20 nm industry benchmarks, besides delay and via
+metrics, we also take slew violations into account. Table VII
+shows that the violations are reduced by 36%. This proves the
+efﬁciency of our slew optimization ﬂow to ﬁx some local vio-
+lations. Meanwhile, since we target at improving the current
+segment slew without affecting others considerably, the aver-
+age delay keeps the same as before. In addition, the maximum
+
+--- PAGE 13 ---
+LIU et al. : TILA-S VIOLATIONS 243
+TABLE VII
+COMPARISONS ON 20 nm I NDUSTRY BENCHMARKS FOR SLEW OPTIMIZATION
+delay is reduced by 4%, because slew optimization considers
+the layer assignments of both upstream segments and down-stream segments. We can also see that there is almost no
+difference for vias between TILA-S and TILA. Because of the
+very few number of slew violations in industrial benchmarks,
+we prefer to skip the ﬁrst global optimal stage. The results
+from Table VIIshow the ability of post optimization stage
+to reduce violations with little runtime overhead. Therefore,
+with the additional slew optimization ﬂow, TILA-S contributes
+lots of efforts to ﬁxing slew violations while keeping similar
+delay performance as TILA, both for ISPD benchmarks andindustrial benchmarks.
+V. C
+ONCLUSION
+In this paper we have proposed a set of algorithms to
+the timing-driven incremental layer assignment problem while
+mitigating slew violations. At ﬁrst the mathematical formula-
+tion is given to search for optimal total wire delays and via
+delays. Then Lagrangian relaxation-based method is proposed
+to iteratively improve the timing of all the nets. The LRS
+is modeled through min-cost ﬂow model to provide effective
+integral solutions. In addition, multiprocessing of K×Kpar-
+titions of the whole chip provides runtime speed up. Thenwe integrate the slew violation optimization method into our
+framework to mitigate the violations. Our incremental layer
+assignment tool with/without slew optimization, TILA-S, is
+veriﬁed in both ISPD 2008 and industry benchmark suites,
+and has demonstrated its effectiveness. In our current imple-
+mentation, slew improvement is achieved through a separate
+stage with delay optimization. As a future work, we plan to
+consider layer assignment targeting at delay and slew opti-
+mization concurrently while reducing buffering overhead. Asin emerging technology nodes, the routing algorithm should
+be able to adapt the heterogeneous layer structures, we believe
+this paper will stimulate more research for timing improvement
+in advanced routing, and shed more light on traditional EDA
+topics.
+A
+CKNOWLEDGMENT
+The authors would like to thank S. Hu at Michigan
+Technological University and W.-H. Liu at Cadence Design
+Systems for helpful discussions and comments.
+REFERENCES
+[1] J. H.-C. Chen, T. E. Standaert, E. Alptekin, T. A. Spooner, and
+V . Paruchuri, “Interconnect performance and scaling strategy at 7 nmnode,” in Proc. IEEE Int. Interconnect Technol. Conf. (IITC) , San Jose,
+CA, USA, 2014, pp. 93–96.[2] J. Cong, “An interconnect-centric design ﬂow for nanometer technolo-
+gies,” Proc. IEEE , vol. 89, no. 4, pp. 505–528, Apr. 2001.
+[3] M. Cho and D. Z. Pan, “BoxRouter: A new global router based on
+box expansion and progressive ILP,” IEEE Trans. Comput.-Aided Design
+Integr. Circuits Syst. , vol. 26, no. 12, pp. 2130–2143, Dec. 2007.
+[4] J. A. Roy and I. L. Markov, “High-performance routing at the nanometer
+scale,” IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 27,
+no. 6, pp. 1066–1077, Jun. 2008.
+[5] T.-H. Wu, A. Davoodi, and J. T. Linderoth, “GRIP: Global routing
+via integer programming,” IEEE Trans. Comput.-Aided Design Integr.
+Circuits Syst. , vol. 30, no. 1, pp. 72–84, Jan. 2011.
+[6] M. D. Mofﬁtt, “MaizeRouter: Engineering an effective global router,”
+IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 27, no. 11,
+pp. 2017–2026, Nov. 2008.
+[7] C.-H. Hsu, H.-Y . Chen, and Y .-W. Chang, “Multilayer global routing
+with via and wire capacity considerations,” IEEE Trans. Comput.-Aided
+Design Integr. Circuits Syst. , vol. 29, no. 5, pp. 685–696, May 2010.
+[8] Y .-J. Chang, Y .-T. Lee, J.-R. Gao, P.-C. Wu, and T.-C. Wang,
+“NTHU-route 2.0: A robust global router for modern designs,” IEEE
+Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 29, no. 12,
+pp. 1931–1944, Dec. 2010.
+[9] W.-H. Liu, W.-C. Kao, Y .-L. Li, and K.-Y . Chao, “NCTU-GR 2.0:
+Multithreaded collision-aware global routing with bounded-length maze
+routing,” IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. ,
+vol. 32, no. 5, pp. 709–722, May 2013.
+[10] (Nov. 2014). ITRS . [Online]. Available: http://www.itrs.net
+[11] M.-K. Hsu et al. , “Design and manufacturing process co-optimization
+in nano-technology,” in Proc. IEEE/ACM Int. Conf. Comput.-Aided
+Design (ICCAD) , San Jose, CA, USA, 2014, pp. 574–581.
+[12] Z. Li et al. , “Fast interconnect synthesis with layer assignment,” in
+Proc. ACM Int. Symp. Phys. Design (ISPD) , Portland, OR, USA, 2008,
+pp. 71–77.
+[13] S. Hu et al. , “Fast algorithms for slew-constrained minimum cost buffer-
+ing,” IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 26,
+no. 11, pp. 2009–2022, Nov. 2007.
+[14] S. Hu, Z. Li, and C. J. Alpert, “A polynomial time approximation
+scheme for timing constrained minimum cost layer assignment,” in Proc.
+IEEE/ACM Int. Conf. Comput.-Aided Design (ICCAD) , San Jose, CA,
+USA, 2008, pp. 112–115.
+[15] S. Hu, Z. Li, and C. J. Alpert, “A faster approximation scheme for timing
+driven minimum cost layer assignment,” in Proc. ACM Int. Symp. Phys.
+Design (ISPD) , San Diego, CA, USA, 2009, pp. 167–174.
+[16] T.-H. Lee and T.-C. Wang, “Congestion-constrained layer assignment for
+via minimization in global routing,” IEEE Trans. Comput.-Aided Design
+Integr. Circuits Syst. , vol. 27, no. 9, pp. 1643–1656, Sep. 2008.
+[17] K.-R. Dai, W.-H. Liu, and Y .-L. Li, “NCTU-GR: Efﬁcient simulated
+evolution-based rerouting and congestion-relaxed layer assignment on3-D global routing,” IEEE Trans. Very Large Scale Integr. (VLSI) Syst. ,
+vol. 20, no. 3, pp. 459–472, Mar. 2012.
+[18] W.-H. Liu and Y .-L. Li, “Negotiation-based layer assignment for
+via count and via overﬂow minimization,” in Proc. IEEE/ACM Asia
+South Pac. Design Autom. Conf. (ASPDAC) , Yokohama, Japan, 2011,
+pp. 539–544.
+[19] J. Ao, S. Dong, S. Chen, and S. Goto, “Delay-driven layer assignment in
+global routing under multi-tier interconnect structure,” in Proc. ACM Int.
+Symp. Phys. Design (ISPD) , Stateline, NV , USA, 2013, pp. 101–107.
+
+--- PAGE 14 ---
+244 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 37, NO. 1, JANUARY 2018
+[20] T.-H. Lee and T.-C. Wang, “Simultaneous antenna avoidance and via
+optimization in layer assignment of multi-layer global routing,” in Proc.
+IEEE/ACM Int. Conf. Comput.-Aided Design (ICCAD) , San Jose, CA,
+USA, 2010, pp. 312–318.
+[21] T.-H. Lee, Y .-J. Chang, and T.-C. Wang, “An enhanced global router
+with consideration of general layer directives,” in Proc. ACM Int. Symp.
+Phys. Design (ISPD) , Santa Barbara, CA, USA, 2011, pp. 53–60.
+[22] D. Liu, B. Yu, S. Chowdhury, and D. Z. Pan, “Incremental layer assign-
+ment for critical path timing,” in Proc. ACM/IEEE Design Autom.
+Conf. (DAC) , Austin, TX, USA, 2016, pp. 1–6.
+[23] D. Liu, B. Yu, S. Chowdhury, and D. Z. Pan, “Incremental layer assign-
+ment for timing optimization,” ACM Trans. Design Autom. Electron.
+Syst., vol. 22, no. 4, p. 75, 2017.
+[24] V . Livramento et al. , “Incremental layer assignment driven by an exter-
+nal signoff timing engine,” IEEE Trans. Comput.-Aided Design Integr.
+Circuits Syst. , vol. 36, no. 7, pp. 1126–1139, Jul. 2017.
+[25] Y . Peng and X. Liu, “Low-power repeater insertion with both delay and
+slew rate constraints,” in Proc. ACM/IEEE Design Autom. Conf. (DAC) ,
+San Francisco, CA, USA, 2006, pp. 302–307.
+[26] Y . Zhang, A. Chakraborty, S. Chowdhury, and D. Z. Pan, “Reclaiming
+over-the-IP-block routing resources with buffering-aware rectilin-ear Steiner minimum tree construction,” in Proc. IEEE/ACM Int.
+Conf. Comput.-Aided Design (ICCAD) , San Jose, CA, USA, 2012,
+pp. 137–143.
+[27] O. Coudert, J. Cong, S. Malik, and M. Sarrafzadeh, “Incremental
+CAD,” in Proc. IEEE/ACM Int. Conf. Comput.-Aided Design (ICCAD) ,
+San Jose, CA, USA, 2000, pp. 236–244.
+[28] C. Albrecht, “Efﬁcient incremental clock latency scheduling for large cir-
+cuits,” in Proc. IEEE/ACM Design Autom. Test Eurpoe (DATE) , Munich,
+Germany, 2006, pp. 1–6.
+[29] H.-Y . Chang, I. H.-R. Jiang, and Y .-W. Chang, “Timing ECO optimiza-
+tion via Bézier curve smoothing and ﬁxability identiﬁcation,” IEEE
+Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 31, no. 12,
+pp. 1857–1866, Dec. 2012.
+[30] S. K. Karandikar et al. , “Fast electrical correction using resizing
+and buffering,” in Proc. IEEE/ACM Asia South Pac. Design Autom.
+Conf. (ASPDAC) , Yokohama, Japan, 2007, pp. 553–558.
+[31] S. Roy, P. M. Mattheakis, L. Masse-Navette, and D. Z. Pan, “Clock tree
+resynthesis for multi-corner multi-mode timing closure,” in Proc. ACM
+Int. Symp. Phys. Design (ISPD) , Petaluma, CA, USA, 2014, pp. 69–76.
+[32] J. A. Roy and I. L. Markov, “ECO-system: Embracing the change in
+placement,” IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. ,
+vol. 26, no. 12, pp. 2173–2185, Dec. 2007.
+[33] T. Luo et al. , “Pyramids: An efﬁcient computational geometry-
+based approach for timing-driven placement,” in Proc. IEEE/ACM Int.
+Conf. Comput.-Aided Design (ICCAD) , San Jose, CA, USA, 2008,
+pp. 204–211.
+[34] Y . Zhang and C. Chu, “GDRouter: Interleaved global routing and
+detailed routing for ultimate routability,” in Proc. ACM/IEEE Design
+Autom. Conf. (DAC) , San Francisco, CA, USA, 2012, pp. 597–602.
+[35] C.-H. Hsu, H.-Y . Chen, and Y .-W. Chang, “Multi-layer global rout-
+ing considering via and wire capacities,” in Proc. IEEE/ACM Int.
+Conf. Comput.-Aided Design (ICCAD) , San Jose, CA, USA, 2008,
+pp. 350–355.
+[36] C. V . Kashyap, C. J. Alpert, F. Liu, and A. Devgan, “Closed form
+expressions for extending step delay and slew metrics to ramp inputs,”inProc. ACM Int. Symp. Phys. Design (ISPD) , Monterey, CA, USA,
+2003, pp. 24–31.
+[37] N. J. Naclerio, S. Masuda, and K. Nakajima, “The via minimiza-
+tion problem is NP-complete,” IEEE Trans. Comput. , vol. 38, no. 11,
+pp. 1604–1608, Nov. 1989.
+[38] A. P. Ruszczy ´nski, Nonlinear Optimization , vol. 13. Princeton, NJ, USA:
+Princeton Univ. Press, 2006,
+[39] R. K. Ahuja, T. L. Magnanti, and J. B. Orlin, Network Flows: Theory,
+Algorithms, and Applications . Beijing, China: Pearson, 2005.
+[40] R. G. Michael and S. J. David, Computers and Intractability: A Guide to
+the Theory of NP-Completeness . New York, NY , USA: W. H. Freeman,
+1979.
+[41] M. Queyranne, “Performance ratio of polynomial heuristics for triangle
+inequality quadratic assignment problems,” Oper. Res. Lett. , vol. 4, no. 5,
+pp. 231–234, 1986.
+[42] A. D. Gunawardena, S. Jain, and L. Snyder, “Modiﬁed iterative meth-
+ods for consistent linear systems,” Linear Algebra Appl. , vols. 154–156,
+pp. 123–143, Aug./Oct. 1991.
+[43] LEMON: Library for Efﬁcient Modeling and Optimization
+in Networks . Accessed: Nov. 2016. [Online]. Available:
+http://lemon .cs.elte.hu/trac/lemon[44] (2015). OpenMP: An Industry-Standard API for Shared-Memory
+Programming . [Online]. Available: http://www .openmp .org/
+[45] G.-J. Nam, C. Sze, and M. Yildiz, “The ISPD global routing benchmark
+suite,” in Proc. ACM Int. Symp. Phys. Design (ISPD) , Portland, OR,
+USA, 2008, pp. 156–159.
+Derong Liu received the B.S. degree in microelec-
+tronics from Fudan University, Shanghai, China, in2011. She is currently pursuing the Ph.D. degree
+with the Department of Electrical and Computer
+Engineering, University of Texas at Austin, Austin,TX, USA, under the supervision of Prof. D. Z. Pan.
+Her current research interests include physical
+design and design automation for logic synthesis.
+Bei Yu (S’11–M’14) received the Ph.D. degree
+from the Department of Electrical and Computer
+Engineering, University of Texas at Austin, Austin,TX, USA, in 2014.
+He is currently an Assistant Professor with the
+Department of Computer Science and Engineering,
+The Chinese University of Hong Kong, Hong Kong.His current research interests include combinatorial
+algorithm and machine learning with applications in
+very large scale integration computer aided design,and cyber-physical systems.
+Dr. Yu has served in the Editorial Boards of Integration, Very Large
+Scale Integration (VLSI) Journal and IET Cyber-Physical Systems: Theory
+& Applications .
+Salim Chowdhury received the Ph.D. degree from
+the University of Southern California, Los Angeles,CA, USA, in 1986.
+He taught at the University of Iowa, Iowa City,
+IA, USA, for some years, where he obtainedmultiple research grants from National ScienceFoundation. He has been with semiconductor indus-
+tries since then, with Motorola, Chicago, IL, USA,
+Sun Microsystem, Santa Clara, CA, USA, and untilrecently with Oracle America, Redwood City, CA,USA.
+Dr. Chowdhury was recipient of the Best Paper Award from DAC and holds
+many patents and publications.
+D a v i dZ .P a n (S’97–M’00–SM’06–F’14) received
+the Ph.D. degree from the University of Californiaat Los Angeles (UCLA), Los Angeles, CA, USA, in
+2000.
+From 2000 to 2003, he was a Research Staff
+Member with IBM T. J. Watson Research Center,Yorktown Heights, NY , USA. He is an Engineering
+Foundation Professor with the Department of
+Electrical and Computer Engineering, Universityof Texas at Austin, Austin, TX, USA. His cur-rent research interests include cross-layer design for
+manufacturability, reliability, security, physical design, and CAD for emerg-
+ing technologies. He has published over 280 papers and is the holder of eightU.S. patents.
+Dr. Pan was a recipient of the SRC 2013 Technical Excellence Award,
+the DAC Top 10 Author in Fifth Decade, the DAC Proliﬁc Author Award,the ASPDAC Frequently Cited Author Award, 14 Best Paper Awards,Communications of the ACM Research Highlights in 2014, the ACM/SIGDA
+Outstanding New Faculty Award in 2005, the NSF CAREER Award in 2007,
+the SRC Inventor Recognition Award three times, the IBM Faculty Awardfour times, the UCLA Engineering Distinguished Young Alumnus Award in2009, the UT Austin RAISE Faculty Excellence Award in 2014, and many
+international CAD contest awards.

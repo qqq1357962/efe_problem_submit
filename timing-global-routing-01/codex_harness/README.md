@@ -1,31 +1,20 @@
-# Codex CLI Evaluation Harness (6-Hour Budget, v3.1)
+# Codex CLI Strictly-Offline Evaluation Harness (v2, 6-Hour Budget)
 
-This directory contains the isolated Codex CLI setup for running a **6-hour (`21,600` s)** evaluation of `timing-global-routing-01` (all 6 benchmarks visible) inside a physically isolated `efe-timing-gr:v1` Docker container.
+This directory contains the offline Codex CLI harness for `timing-global-routing-01` (v2).
 
-## Key Isolation Guarantees
+## Hardware / Kernel-Level Network Isolation
 
-1. **Physical Read-Only Input Protection**:
-   - `/workspace/data`, `/workspace/evaluation`, `/workspace/reference_routers`, `/workspace/instruction.md`, and `/workspace/README.md` are mounted **read-only (`:ro`)**.
-   - Only `/workspace/work`, `/workspace/submission`, and `/workspace/eval_results` (backed by `/data/ssd/lxiao23/edabench_exp/codex_workspace_v4`) are writable.
-   - `tests/` and `solution/` (including `solution/ref_router.tar.gz`) are **never mounted** into the Codex container.
-2. **Host Codex Binary Reuse**:
-   - Mounts host Node.js + `codex` read-only at `/opt/node`.
-3. **API Key Hygiene**:
-   - `TOKENWAVE_API_KEY` is passed via environment variable at launch time only and never written to the Harbor package.
-4. **6-Hour Wall-Clock Budget with Auto-Resume**:
-   - Enforced via `timeout 21600` (6 hours) with automatic backoff-and-resume (`codex exec resume`) on transient API errors (e.g., HTTP 429).
+1. **Zero Internet Route (`--internal` Docker Bridge)**:
+   - The agent container attaches **only** to `efe_offline_net` (`docker network create --internal`), so the Linux kernel has **no default route** to external IPs and `--dns 127.0.0.1` disables DNS resolution.
+2. **Single-Host API Allowlist Sidecar (`api_allowlist_proxy.py`)**:
+   - A separate dual-homed sidecar container (`*_apiproxy`) forwards **only** `CONNECT api.tokenwave.us:443` for Codex API calls and returns `403 Forbidden` for every other host/port (GitHub, arXiv, PyPI, Google, arbitrary IPs, plain HTTP).
+3. **Physical Read-Only Input Protection**:
+   - `/workspace/data`, `/workspace/evaluation`, `/workspace/reference_routers` (5 non-timing GR codebases + `openroad_ispd25`), `/workspace/reference_papers` (20 papers PDF + extracted text), `/workspace/instruction.md`, and `/workspace/README.md` are mounted **read-only (`:ro`)**.
+   - `tests/` and `solution/` are **never mounted**.
 
 ## Usage
 
 ```bash
 export TOKENWAVE_API_KEY="sk-..."
-# Foreground or detached (DETACH=1):
-DETACH=1 bash /data/ssd/lxiao23/edabench/timing-global-routing-01/codex_harness/run_codex_6h.sh
-```
-
-After completion, run independent 6-case grading on `/data/ssd/lxiao23/edabench_exp/codex_workspace_v4/submission`:
-
-```bash
-bash /data/ssd/lxiao23/edabench/timing-global-routing-01/tests/test.sh \
-  /data/ssd/lxiao23/edabench_exp/codex_workspace_v4/submission
+DETACH=1 bash /data/ssd/lxiao23/edabench/timing-global-routing-01-v2/codex_harness/run_codex_v2_offline.sh
 ```

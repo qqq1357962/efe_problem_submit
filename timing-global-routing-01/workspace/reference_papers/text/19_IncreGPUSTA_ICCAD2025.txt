@@ -1,0 +1,987 @@
+--- PAGE 1 ---
+IncreGPUSTA: GPU-Accelerated Incremental Static Timing
+Analysis for Iterative Design Flows
+Haichuan Liu1,†, Zizheng Guo1,2,†, Runsheng Wang1,2,3, Yibo Lin1,2,3∗
+1School of Integrated Circuits, Peking University2Institute of EDA, Peking University
+3Beijing Advanced Innovation Center for Integrated Circuits
+lhaic@outlook.com, {gzz, r.wang, yibolin }@pku.edu.cn
+Abstract —Static timing analysis (STA) plays an essential role in
+VLSI design optimization. While CPU-based incremental STA methods
+reduce computational overhead by selectively updating affected circuit
+regions, and GPU-accelerated engines improve full-circuit analysis
+throughput, effectively combining these approaches has remained
+challenging. Existing solutions offer only partial incrementality, either
+switching to CPU processing for small modifications or handling
+solely delay value changes without supporting structural updates. We
+introduce IncreGPUSTA, a novel GPU-accelerated incremental STA
+algorithm with dual-CSR data structures and incremental levelization
+that efficiently processes timing updates for both localized and struc-
+tural modifications. Experimental results on industrial benchmarks
+demonstrate speedups of up to 3.06 ×over GPU full Timer and up
+to 72.50 ×over CPU incremental Timer for million-scale designs.
+I. I NTRODUCTION
+Static timing analysis (STA) is a fundamental component of the
+VLSI design flow, serving as the cornerstone for verifying circuit
+functionality under given timing constraints [1]. Design optimiza-
+tion algorithms repeatedly invoke STA to iteratively evaluate and
+improve timing characteristics [2]. Various stages of the design
+flow, including logic synthesis, placement, routing and physical
+synthesis, rely heavily on timing feedback after local operations
+which may impact both the local and global timing landscape [2].
+During the optimization process, there are two different timing
+analysis scenarios: full timing analysis and incremental timing
+analysis. Full timing analysis involves analyzing the entire circuit
+after any modification. This approach, while thorough, can be
+computationally inefficient when changes affect only small portions
+of the design. In contrast, incremental timing analysis selectively
+updates only the part of timing data impacted by design changes,
+as illustrated in Figure 1. Several CPU-based incremental tim-
+ing engines such as iitRace [3], iTimerC2.0 [4], OpenTimer [5]
+and OpenTimer v2 [6] have demonstrated considerable runtime
+improvements through various incremental update strategies. For
+instance, OpenTimer integrates local updates of affected levels with
+task-level parallelism to accelerate incremental timing analysis,
+achieving order-of-magnitude speedup over existing timers [5].
+While these CPU-based parallel STA algorithms have made
+significant advances [7], [5], [6], [8], [9], [10], [11], [12], [13],
+most are inherently limited by multithreaded parallelism on tra-
+ditional CPU platforms. Despite their performance benefits, these
+approaches typically stop scaling beyond 8-16 CPU cores [13],
+creating a performance ceiling for timing analysis.
+†Equal contribution, * Corresponding author.
+a
+bd f
+gj
+h
+ikPO1
+PO2PI1
+PI2
+PI3ce
+lm
+Forward propagation for arrival time
+Backward propagation for required arrival timeFig. 1: Buffer insertion introduces two new pins mandl. The
+downstream cone of pin l(l,m,g,h,j,k,PO1,PO2) requires
+forward propagation, and the upstream cone of pin m(m,l,e,c,
+PI2) necessitates backward propagation.
+To further accelerate timing analysis and overcome limitations
+of CPU parallelism, researchers have proposed GPU-accelerated
+STA engines that leverage the massive parallelism of modern
+GPUs. These approaches have successfully accelerated various
+time-consuming STA tasks, including delay calculation [14], [15],
+[16], timing propagation [17], [18], path reports [19], [20], [21],
+[22], Monte Carlo-based statistical STA (SSTA) algorithms [23],
+[24], and path exception handling [25]. The performance enhance-
+ments achieved by these GPU implementations are substantial
+when compared to traditional CPU approaches, with documented
+speedups reaching up to 3.69 ×for full timing analysis [18] and as
+high as 25.67 ×for multi-corner timing analysis [18].
+However, GPU-based STA engines encounter significant chal-
+lenges when applied to incremental timing analysis. Their rigid
+data structures are designed for bulk operations rather than selective
+updates, making them ill-suited for iterative design flows. Existing
+GPU-based approaches that claim “incremental” capabilities are
+severely limited in their scope of incrementality. For example,
+Guo et al. [18] merely switch between CPU and GPU processing
+based on the number of propagation candidates. Similarly, the
+method presented in [25] only supports updating delay values
+without accommodating structural modifications. These approaches
+circumvent the core challenge of incremental updates on GPUs
+rather than solving it.
+To address these limitations, we introduce IncreGPUSTA , a
+novel GPU-accelerated incremental static timing analysis engine.
+Table I provides a comprehensive comparison between our so-
+
+--- PAGE 2 ---
+TABLE I: Comparison of existing static timing analysis engines.
+Timer Incremental Full CPU GPU
+OpenTimer [5] ✓ ✓ ✓ ×
+OpenTimer v2 [6] ✓ ✓ ✓ ×
+OpenSTA [13] ✓ ✓ ✓ ×
+GPUTimer [18] △ ✓ ✓ ✓
+HeteroExcept [25] △ ✓ ✓ ✓
+IncreGPUSTA (Ours) ✓ ✓ ✓ ✓
+✓: Supported ×: Not supported △: Limited support
+lution and existing static timing analysis engines, highlighting
+IncreGPUSTA’s unique position as the first framework to fully
+support incremental updates (general to both structural and delay
+modifications) on GPU. Our primary contributions include:
+1) A dual-CSR graph representation supporting efficient GPU-
+based incremental updates, achieving 9.83 ×speedup over full
+graph reconstruction approaches.
+2) Heterogeneous CPU-GPU update mechanisms that minimize
+data transfer overhead through batch-processing of modifica-
+tions into compressed arrays for GPU execution.
+3) A three-phase incremental levelization algorithm that reduces
+computational requirements by 77%, targeting only affected
+circuit regions through optimized subgraph handling.
+We validate IncreGPUSTA in a greedy buffer insertion flow and
+evaluate its performance using industrial-standard benchmarks from
+the TAU15 timing contest [2]. Experimental results demonstrate
+that IncreGPUSTA achieves speedups of up to 3.06 ×over GPU
+full Timer [18] and up to 72.50 ×over CPU incremental Timer [6]
+for million-scale designs.
+The rest of this paper is organized as follows. Section II in-
+troduces the background of IncreGPUSTA and a buffer insertion
+algorithm. Section III details our proposed dual-CSR data structure
+and incremental update algorithms. Section IV presents our experi-
+mental results and analysis. Finally, Section V concludes the paper
+and discusses future work.
+II. P RELIMINARIES
+A. Static Timing Analysis
+Static Timing Analysis (STA) is a fundamental verification
+methodology for evaluating signal propagation delays and identify-
+ing timing-critical paths within integrated circuits [1]. In the STA
+process, circuits are modeled as directed acyclic graphs (DAGs)
+denoted by (V, E), where nodes v∈Vrepresent circuit pins and
+edges e∈Erepresent timing arcs associated with logic cells and
+interconnections [1].
+A normal STA engine executes several sequential steps: first, the
+circuit is levelized to establish a topological ordering, which then
+enables forward propagation of arrival times (AT) and backward
+propagation of required arrival times (RAT). This timing infor-
+mation subsequently facilitates further analyses, such as critical
+path extraction. STA typically employs an early-late split paradigm,
+where timing data are characterized by both early (minimum) and
+late (maximum) values [2].
+B. Full and Incremental Timing Analysis
+Modern digital circuit design involves iterative refinements. Each
+modification necessitates timing verification, which can be per-formed by two principal methodologies: full timing analysis and
+incremental timing analysis.
+Full timing analysis recalculates timing information for the entire
+circuit after each round of modifications. This approach discards
+all previous computation results. It follows a fixed sequence:
+circuit graph construction, complete levelization, and exhaustive
+timing propagation. Despite its thoroughness, this method proves
+inefficient for iterative workflows, where design changes may affect
+only small portions of the circuit [2].
+Incremental timing analysis employs a more targeted strategy. It
+preserves previous timing results and selectively updates only data
+affected by specific modifications. Traditional CPU-based incre-
+mental STA engines first identify affected nodes in the timing graph.
+During forward propagation, only the downstream cones of mod-
+ified nodes require recalculation. Similarly, backward propagation
+limits updates to the upstream cones. Timing values for unaffected
+nodes remain valid, thereby eliminating redundant computation.
+C. GPU Incremental STA Challenges
+While effective on CPUs, incremental analysis presents unique
+challenges for GPU implementations. Our performance analysis of
+GPU Timer [18] on the netcard iccad circuit yielded an impor-
+tant insight. We discovered that GPU data structure construction
+consumes approximately 70% of the total runtime, as illustrated
+in Figure 2. This finding prompted us to develop specialized
+data structures and update mechanisms that deliver substantial
+performance improvements.
+Notably, we found that for GPU-based implementations, the
+computational overhead of identifying affected cones may exceed
+the benefits of selective propagation. This insight suggests that a
+more promising direction is GPU-accelerated incremental leveliza-
+tion. Conventional STA engines recalculate levelization entirely
+after each circuit modification. Some tools like OpenTimer [5]
+implement incremental levelization using bucket list data structures.
+However, subsequent research [6] identified significant performance
+bottlenecks in this approach, and shifted towards utilizing task
+graphs for parallel execution instead.
+Moreover, the bucket list structure presents fundamental incom-
+patibilities with GPU architectures. Its dependence on frequent
+memory allocation and deallocation operations conflicts with GPU
+memory management principles. Our proposed incremental lev-
+elization algorithm directly addresses these challenges. It minimizes
+device-host transfer overhead while maximizing computational
+throughput through specialized levelization strategies.
+D. Greedy Buffer Insertion
+Buffer insertion represents a widely adopted technique in timing
+optimization for mitigating net delay, thus enhancing setup timing
+margins (i.e., late slack). While this paper implements a greedy
+buffer insertion methodology as a case study, the underlying frame-
+work is designed to accelerate any iterative, structure-modifying
+optimization, such as logic synthesis restructuring, physical syn-
+thesis optimizations, or the implementation of Engineering Change
+Orders (ECOs). Our implementation builds upon and extends
+the buffer insertion algorithms proposed by Van Ginneken [26]
+and Lillis et al. [27]. To minimize computational overhead while
+
+--- PAGE 3 ---
+Update Refine Compute020406080
+12.30%13.82%26.12%
+5.62%68.26%Runtime (%)Update
+Refine
+Propagation
+Levelization
+Fig. 2: Runtime breakdown for GPU Timer [18] to complete one
+round of full timing on a million-gate circuit.
+maintaining accuracy, we adopt the Elmore delay model [28], [29]
+for calculating signal propagation delays.
+The Elmore delay model provides a first-order approximation of
+RC delays in interconnect structures. Its computational efficiency
+and reasonable accuracy make it a standard choice in numerous STA
+engines [6], [30], [13]. Within this framework, interconnects are
+represented as distributed RC networks. The Elmore delay between
+two pins is mathematically expressed as the product of resistance
+and downstream capacitive load. This formulation follows the
+topological methods established in [31].
+Our greedy algorithm initially identifies critical nets by analyzing
+their timing slack values. These slack values are calculated as
+the difference between arrival time (AT) and required arrival time
+(RAT). We then select the top knets for buffer insertion optimiza-
+tion. For each selected net, the algorithm evaluates potential delay
+reduction at every candidate insertion position. Using the Elmore
+delay model, we calculate the insertion timing gain for inserting a
+buffer preceding pin pas follows:
+Gain =Rupstream ,p·(Cload,p−Cbuf)−Rbuf·Cbuf−delaybuf
+After completing this analysis across all selected nets, we imple-
+ment the recorded buffer insertions and update the circuit netlist
+accordingly. The final step is to recalculate delay values for all
+affected nets, using GPU-accelerated implementation of the Elmore
+delay model [18].
+III. T HEINCRE GPUSTA A LGORITHMS
+In this work, we propose IncreGPUSTA, an efficient incremental
+algorithm for GPU-accelerated static timing analysis. Building upon
+previous GPU-accelerated STA frameworks [17], [19], [18], our
+work focuses on minimizing redundant computation and host-
+to-device (H2D) data transfers overheads. The core innovations
+include a dual-CSR graph representation, a heterogeneous update
+mechanism and a GPU-based incremental levelization algorithm.
+As depicted in Fig. 3, the IncreGPUSTA workflow consists
+of four components: Greedy Buffer Insertion, Incremental CSR
+Update, Incremental Levelization, and GPU-Accelerated Graph-
+Net STA. The middle two components—representing our primary
+technical contributions—are detailed in this section.
+A. Dual-CSR Data Structure
+The core of our methodology is a dual-CSR graph representation
+that integrates two complementary CSR matrices with a specialized
+GPU
+Kernel
+CPU
+KernelLegends
+Incremental	 Levelization
+Subgraph 
+Construction & 
+LevelizationUpdate	
+Node2LevelMemcpy 
+Tasks 
+SetupTransfer	
+levels	to	
+GPU
+GPU‐Accelerated 	Graph‐Net	STA
+Net	Slacks	
+RankingForward
+PropagationBack	
+PropagationTNS&WNS 
+Slack ReportGreedy	Buffer	Insertion
+Parallel 
+Buffer 
+Insertion Net	Delay	
+ComputationGraph 
+Structure 
+Update
+Incremental 	CSR	Update
+ Original CSR
+UpdateBase CSR 
+Construction
+Original	CSR	
+Update	Dual	CSR	H2D	
+TransferAux CSR 
+GenerationFig. 3: Our IncreGPUSTA algorithm flow.
+mapping array. This architecture decouples stable circuit topology
+from incremental updates. To illustrate this, we first explain the
+standard CSR format using the original graph. In the Compressed
+Sparse Row (CSR) format, a graph’s connectivity is stored in two
+arrays: an offset array and an edge array. For each node i, its
+adjacency information is stored contiguously in the edge array from
+the index specified by offset[i] to offset[i+1]-1. For instance, the
+original DAG in Figure 4(a) is represented by the standard CSR in
+(c), where the edge array [1, 2, 3, 3] holds all destination nodes
+and the offset array [0, 2, 3, 4, 4] points to the start of each node’s
+edge list.
+When the graph is modified as shown in Figure 4(d), our Dual-
+CSR structure provides a clear procedure to handle the updates by
+leveraging a Base CSR and an Auxiliary CSR structure.
+The Base CSR matrix is primarily used to manage the foun-
+dational graph structure and to incorporate edges emanating from
+newly introduced nodes. As depicted in Figure 4(f), when nodes 4
+and 5 are added, their outgoing edges (4 →3 and 5 →3) are simply
+appended to the Base CSR’s edge array EB. The offset array
+OBis correspondingly extended to map these new nodes to their
+edges. During initialization, we strategically pre-allocate additional
+capacity in both arrays to accommodate such future modifications
+without complete restructuring.
+Complementing this foundation, the Auxiliary CSR structure is
+designed to capture incremental modifications, specifically new
+edges emanating from existing nodes. This is illustrated in Fig-
+ure 4(g). To handle the new edges 0 →4 and 2 →5, an Auxiliary
+Mapping Array ( MA) first maps each original node to its corre-
+sponding index in the auxiliary structure (e.g., M A[0] = 0, M A[2]
+= 1) or to -1 if there are no new edges. Then, the auxiliary structure,
+
+--- PAGE 4 ---
+(b)(a)
+(e)(d)
+Lv0 Lv1 Lv2 Lv00
+12
+3 0
+Lv1 Lv2124
+3 5
+Base CSR: [1, 2, -1, 4, 3, 3]
+Edge_start: [0, 2, 3, 4, 4, 5, 6]Auxiliary CSR: [4, 5]
+Aux Edge_start: [0, 1, 2]
+Mapping array: CSR: [1, 2, 3, 3]
+Edge_start: [0, 2, 3, 4, 4]
+(c) (f)
+(g)4
+5
+[0, -1, 1, -1, -1, -1]Fig. 4: Illustration of the Dual-CSR graph representation and
+mixed subgraph construction: (a)Original DAC. (b)Original Level
+View. (c)CSR representation of (a). (d)Modified DAC. (e)Mixed
+subgraph View. (f)Basic CSR component of (d). (g)Auxiliary CSR
+component of (d).
+Algorithm 1: Modification API.
+1Function insert_edge( src,dst,delay ):
+2 ifsrcis an existing node then
+3 inserted edges [src].push({dst,delay});
+4 ifdstis an existing node then
+5 inserted revedges [dst].push({src,delay});
+6Function remove_edge( src,dst):
+7 ifdst∈inserted edges [src]then
+8 inserted edges [src].remove (dst);
+9 else if srcis an existing node then
+10 removed edges [src].push(dst);
+11 ifdstis an existing node then
+12 removed revedges [dst].push(src);
+which replicates the base CSR format with its own offset array OA
+and edge array EA, stores these new connections ([4, 5]) according
+to the mapping. This approach isolates incremental changes from
+the stable graph, enabling precise and efficient updates.
+B. Data-Centric Heterogeneous Graph Update Strategy
+Traditional update approaches regenerate the entire CSR structure
+on the CPU before transferring the complete data structure to the
+GPU, incurring substantial performance penalties during iterative
+design workflows. Our heterogeneous update strategy mitigates
+this overhead by leveraging the dual-CSR structure for targeted
+operations on both the CPU and GPU. To support efficient graph
+traversal on the GPU, this strategy maintains all data structures for
+both forward edges and reverse edges, denoted by superscripts out
+andin, respectively (e.g., Eout
+BandEin
+B).
+1) CPU API for Modification: We introduce a modification
+API that efficiently captures circuit edge changes on the CPU
+for subsequent CSR updates. Algorithm 1 presents two key func-
+tions and four specialized data structures manage these operations:
+inserted edges andinserted revedges track new connections,
+while removed edges andremoved revedges monitor edge
+deletions. These structures serve as temporary buffers enablingAlgorithm 2: CPU CSR Update Kernel.
+1Function update_csr() :
+2 fordst,rmrevedges ∈removed revedges do
+3 insrevedges ←inserted revedges [dst];
+4 fori←0tolen(rmrevedges )−1do
+5 src←rmrevedges [i];
+6 id←index of (dst,src)inEin
+B;
+7 Ein
+B[id]←insrevedges [i];
+8 revedges change .push({id,insrevedges [i]});
+9 nA←0;
+10 forsrc,insedges∈inserted edges do
+11 fori←Oout
+B[src]toOout
+B[src+ 1] do
+12 ifEout
+B[i] =−1then
+13 Eout
+B[i]←insedges .back();
+14 insedges .pop();
+15 edges change .push({id,insedges .back()});
+16 ifinsedges .empty ()then
+17 break ;
+18 rmedges←removed edges [src];
+19 while¬insedges .empty ()∧ ¬rmedges .empty ()
+do
+20 dst←rmedges .back();
+21 id←index of (src,dst)inEout
+B;
+22 Eout
+B[id]←insedges .back();
+23 edges change .push({id,insedges .back()});
+24 rmedges .pop();
+25 insedges .pop();
+26 if¬insedges .empty ()then
+27 nodes Aux.push(src);
+28 MA[src]←nA+ +;
+29 OA[nA]←OA[nA−1] +len(insedges );
+30 forsrc,rmedges∈removed edges do
+31 fordst∈rmedges do
+32 id←index of (src,dst)inEout
+B;
+33 Eout
+B[id]← −1;
+34 edges removal .push(id);
+35 build_auxiliary_csr( nodes Aux ,MA);
+36 append_base_csr( nodes new);
+batch processing, facilitating both CPU-side modifications and
+compact descriptor generation for GPU execution kernels.
+2) CSR Update Kernels: The CPU-side update process (Al-
+gorithm 2) modifies local CSR structures and generates compact
+descriptors for GPU kernels. Our strategy is founded on a key
+property of circuits: the fan-in of a pin remains constant as internal
+gate connections follow fixed patterns. This stability allows us to
+employ an efficient substitution strategy for reverse edges: new
+incoming connections directly replace deleted ones in the base
+CSR matrix Ein
+B. This in-place update, shown in lines 2-8 of the
+algorithm, avoids costly restructuring of the primary graph data.
+For forward edges with variable fan-out characteristics, a dy-
+namic approach is required. Our algorithm prioritizes reusing
+invalidated entries (tracked in edges change , lines 11-25). Any
+excess insertions are directed to the auxiliary CSR (lines 26-29,
+
+--- PAGE 5 ---
+Algorithm 3: CPU CSR Matrices Construction.
+1Function append_base_csr( new nodes ):
+2 foru∈new nodes do
+3 Oout
+B.push(Oout
+B.back()+len(inserted edges [u]));
+4 Oin
+B.push(Oin
+B.back() +
+len(inserted revedges [u]));
+5 fore∈inserted edges [u]do
+6 Eout
+B.push(e);
+7 fore∈inserted revedges [u]do
+8 Ein
+B.push(e);
+9Function build_auxiliary_csr( nodes A,MA):
+10 foru∈nodes Ado
+11 fore∈inserted edges [u]do
+12 OA.push(OA.back() + 1) ;
+13 EA.push(e);
+14 fore∈inserted revedges [u]do
+15 OA.push(OA.back() + 1) ;
+16 EA.push(e);
+Algorithm 4: GPU CSR Update Kernel.
+1Function RemoveEdgesKernel() :
+2 fori←0tonedges removal −1do in parallel
+3 id←edges removal [i];
+4 Eout
+B,GPU[id]← −1;
+5Function ChangeEdgesKernel() :
+6 fori←0tonedges change −1do in parallel
+7 id←edges change [i].first;
+8 Eout
+B,GPU[id]←edges change [i].second ;
+9Function ChangeRevEdgesKernel() :
+10 fori←0tonrevedges change −1do in parallel
+11 id←revedges change [i].first;
+12 Ein
+B[id]←revedges change [i].second ;
+13Function update_gpu() :
+14 RemoveEdgesKernel() ;
+15 ChangeEdgesKernel() ;
+16 ChangeRevEdgesKernel() ;
+17 copy the appended portion of Eout
+Bto GPU;
+18 copy the appended portion of Ein
+Bto GPU;
+19 copy EAto GPU;
+35), while excess deletions leave invalidated markers (-1) in the
+base CSR for future use (lines 30-34). New nodes are efficiently
+incorporated by appending their connectivity to the base CSR (line
+36). Finally, the inserted edges list is preserved across cycles to
+facilitate subsequent balancing operations.
+To complete our heterogeneous framework, we implement spe-
+cialized GPU kernels for direct device-side CSR modifications
+(Algorithm 4). The kernels perform the following tasks: (1) re-
+moving edges, (2) changing edges, (3) changing reverse edges,
+(4) transferring the appended portion of Base CSR to GPU, and
+(5) transferring the Auxiliary CSR to GPU. Each kernel reads
+from CPU data structures without writing conflicts, thus eliminating
+synchronization barriers and ensuring efficient parallelization.Algorithm 5: Mixed Subgraph Construction
+1nmixed vertices ←nnew vertices +nlv;
+2Initialize adjacency lists edges and in-degree array indeg ;
+3fori←0tonlv−2do
+4 edges [i].add(i+ 1) ;
+5 indeg [i+ 1]←1;
+6fori←0tonnew vertices −1do
+7 u←i+nlastnodes ;
+8 foreach forward edge (u, v)do
+9 ifv <nlastnodes then
+10 l←node2level [v];
+11 edges [i+nlv].add(l);
+12 indeg [l]←indeg [l] + 1 ;
+13 else
+14 edges [i+nlv].add(v−nlastnodes+nlv);
+15 foreach reverse edge (v, u)do
+16 ifv <nlastnodes then
+17 edges [node2level [v]].add(i+nlv);
+18 indeg [i+nlv]←indeg [i+nlv] + 1 ;
+C. Incremental Levelization Algorithm
+In GPU-accelerated STA engines, level structures are also en-
+coded in CSR format like edges, with a node array Land an offset
+array OL. Typical GPU levelization strategy requires both CPU and
+GPU to reallocate memory for the arrays and recompute the entire
+level structure after any design modification.
+We address this inefficiency with a three-phase heterogeneous
+incremental levelization algorithm. This algorithm seamlessly in-
+tegrates new nodes with existing level data through: (i) mixed
+subgraph construction, (ii) efficient topological sorting, and (iii)
+optimized level array reconstruction that minimizes host-device
+data transfers. This approach maintains topological accuracy while
+significantly reducing the computational overhead inherent in it-
+erative design workflows. It performs exceptionally well in GPU-
+accelerated timing analysis, where the number of levels has minimal
+impact on overall runtime.
+1) Mixed Subgraph Construction: The initial phase generates
+a compact representation that integrates existing level hierarchies
+with newly introduced nodes (Algorithm 5, Figure 4(e)). Instead
+of processing the complete circuit graph, we construct a condensed
+mixed subgraph containing virtual level nodes (indices 0tonlv−1)
+that serve as topological proxies for established levels, and actual
+circuit nodes (indices nlvtonmixed vertices −1) representing new
+components awaiting level assignment.
+This condensed representation significantly reduces further com-
+putational complexity by scaling with the number of modified
+elements rather than total circuit size.
+2) Mixed Topological Sorting: This phase executes a topological
+sort on the mixed subgraph to determine optimal level assignments
+for new nodes(Algorithm 6). Notably, while new nodes appear as
+n−nlastnodes +nlvin the edge and in-degree arrays, we maintain
+the original node identifier ndirectly in the levels array(lines
+12-14). This design choice enables direct host-to-device (H2D)
+memory transfers while keeping clear distinction between virtual
+level nodes and actual circuit nodes.
+
+--- PAGE 6 ---
+Algorithm 6: Mixed Topological Sorting
+1new levels←Initialize empty level vector;
+2level 0←Collect nodes with outdeg [v] = 0 ;
+3new levels .push back(level 0);
+4fori←0tonew levels .size()−1do
+5 next level←Initialize empty node vector;
+6 foreachu∈new levels [i]do
+7 ifu < n lvthen
+8 u←u−nlastnodes +nlv;
+9 foreachv∈edges [u]do
+10 indeg [v]− −;
+11 ifindeg [v] = 0 then
+12 ifv < n lvthen
+13 v←v−nlastnodes +nlv;
+14 next level.push back(v);
+15 ifnext level.size()>0then
+16 new levels .push back(next level);
+17return new levels ;
+Algorithm 7: Level Array Reconstruction
+1Function NodeToLevelKernel( start ,end,level ,L,
+node2level ):
+2 fori←start toend−1do in parallel
+3 node2level [L[i]]←level ;
+4Function level_reconstruct( new levels ):
+5 new nlv←new levels .size();Onew
+L←[0];
+6 Lold←old level array ;L,h2d copies ←[]
+7 fori←0tonew nlv−1do
+8 len←0
+9 iffind a virtual node innew levels [i]then
+10 srcoffset←OL[virtual node];
+11 len←OL[virtual node + 1]−srcoffset ;
+12 D2DCopy (L+Onew
+L[i],Lold+srcoffset ,len);
+13 new levels [i]remove the virtual node ;
+14 Onew
+L.push(Onew
+L[i] +len+new levels [i].size());
+15 ifnew levels [i].size()>0then
+16 h2d copies .push({L+Onew
+L[i] +
+len,new levels [i],new levels [i].size()});
+17 sort(h2d copies ,descending by size );
+18 fortask∈h2d copies do
+19 H2DCopy (task.dst,task.src,task.size);
+20 OL←Onew
+L;node2level ←[];
+21 fori←0tonew nlv−1do
+22 NodeToLevelKernel( Onew
+L[i],Onew
+L[i+ 1],i,
+L,node2level );
+3) Efficient Level Array Reconstruction: The final phase of our
+algorithm focuses on reconstructing level arrays for both CPU
+and GPU with efficient copy optimization (Algorithm 7). We
+integrate virtual nodes into the new level structure and immediately
+perform device-to-device (D2D) transfers(lines 9-13). Meanwhile,
+we enhance bandwidth utilization by strategically prioritizing host-
+to-device (H2D) transfers of new node levels(lines 15-19). This
+optimization is facilitated by a memory copy task structure thatTABLE II: Benchmark circuit statistics. For each benchmark, we
+generated random netlists to achieve critical setup slacks and
+constructed a random buffer library comprising four buffer types.
+Benchmark # Nodes # Edges # Nets # Pins
+leon3mp iccad 3376832 4039949 649444 5013505
+netcard iccad 3999174 4805566 960615 6979109
+leon2 iccad 4328255 5123695 794900 6095880
+vga lcdiccad 679258 805955 164975 1169323
+b19 iccad 782914 1042015 219289 1781026
+edit dist ispd2 416609 527121 133222 964561
+mgc edit dist iccad 450354 560866 133222 964761
+matrix mult ispd 475186 611390 158526 1164178
+encapsulates specific source/destination pointers and transfer di-
+mensions for efficient batch operations. Finally, we implement a
+parallel GPU algorithm to reconstruct the node-to-level mapping
+array(lines 21-22).
+IV. E XPERIMENTAL RESULTS
+We implemented our GPU-accelerated incremental STA engine
+IncreGPUSTA using GCC 9.3.0 and CUDA 11.5. It was evaluated
+on an Ubuntu 18.04 Linux server equipped with dual Intel(R)
+Xeon(R) Gold 6230 CPUs operating at 2.10GHz (20 cores each), 1
+NVIDIA GeForce RTX 2080Ti GPU, and 503GB DDR4 RAM. For
+efficient parallel operations on the GPU and CPU, we leveraged the
+Thrust library [32] and the TaskFlow library [8], [9], respectively.
+We evaluated IncreGPUSTA using a set of benchmarks originated
+from TAU timing analysis contest [2], with statistics presented in
+Table II. Our implementation of both full and GPU incremental
+timer builds upon established GPU-accelerated timing analysis
+frameworks from prior research [17], [19], [18]. To establish
+a comprehensive performance baseline, we also use OpenTimer
+v2 [6] as a reference for CPU incremental timing analysis.
+A. Performance and Refinement Comparison
+To illustrate the overall performance of IncreGPUSTA, we eval-
+uated two distinct refinement strategies. The first approach targets
+the top-1000 critical nets in a single pass. The second strategy
+processes the top-100 critical nets over 10 rounds, better simulating
+industrial iterative design workflows. Each experiment was repeated
+three times with results averaged to ensure statistical validity.
+Table III demonstrates the significant performance advantages
+of IncreGPUSTA over alternative implementations. For single-pass
+refinement scenarios, our approach achieves speedups up to 65.05 ×
+compared to the CPU Timer, with an average acceleration ratio
+of 27.19 ×. It simultaneously outperforms the GPU full timer by
+factors up to 2.55 ×, averaging 1.78 ×across all benchmarks. The
+iterative refinement methodology yields even stronger results, with
+CPU-relative speedups reaching 72.50 ×(23.95×on average) and
+GPU-relative improvements up to 3.06 ×(2.20×on average).
+Table IV presents the worst negative slack (WNS) and total
+negative slack (TNS) for all flip-flops, comparing the original
+circuits with those refined through greedy buffer insertion, and
+lists the total number of inserted buffers. Both WNS and TNS
+show remarkable improvement, indicating that the greedy insertion
+strategy effectively eliminates setup time violations. The results thus
+
+--- PAGE 7 ---
+TABLE III: Total Execution time (ms) and Speed-up Ratio of CPU incremental Timer [6], GPU full Timer [18], and our IncreGPUSTA.
+Benchmarkrefine top-1000 nets refine top-100 nets for 10 rounds
+Total Execution time (ms) Speed-up Ratio Total Execution time (ms) Speed-up Ratio
+CPU Incre [6] GPU Full [18] IncreGPUSTACPU Incre
+IncreGPUSTAGPU Full
+IncreGPUSTACPU Incre [6] GPU Full [18] IncreGPUSTACPU Incre
+IncreGPUSTAGPU Full
+IncreGPUSTA
+leon3mp iccad eval 8077.67 331.33 158.67 50.91 2.09 54406.67 2926.67 1082.00 50.28 2.70
+netcard iccad 5786.00 378.67 194.33 29.77 1.95 16110.33 3175.00 1108.00 14.54 2.87
+leon2 iccad eval 9497.00 372.00 146.00 65.05 2.55 76362.33 3223.00 1053.33 72.50 3.06
+vga lcdiccad eval 576.33 113.33 71.00 8.12 1.60 6299.33 1048.67 589.00 10.69 1.78
+b19 iccad eval 608.67 151.33 81.33 7.48 1.86 2052.67 1567.33 734.33 2.80 2.13
+edit dist ispd2 1510.67 108.33 75.33 20.05 1.44 7898.33 801.33 476.67 16.57 1.68
+mgc edit dist iccad eval 1411.33 111.67 77.67 18.17 1.44 8677.00 797.67 500.67 17.33 1.59
+matrix mult ispd 1482.33 109.33 82.67 17.93 1.32 3148.33 811.67 454.67 6.92 1.79
+Avg. Ratio - 27.19 1.78 - 23.95 2.20
+TABLE IV: Setup WNS and TNS (s) of all flip-flops for original and refined designs as well as the total number of inserted buffers.
+Benchmarkoriginal refine top-1000 nets refine top-100 nets for 10 rounds
+setup wns (ns) setup tns (ns) # bufs setup wns (ns) setup tns (ns) # bufs setup wns (ns) setup tns (ns)
+leon3mp iccad eval -76.0702 -311960 4455 -28.2327 -107359 17277 -3.77973 -299.070
+netcard iccad -97.2268 -340247 4019 -57.4648 -138811 11501 -16.6360 -18920.1
+leon2 iccad eval -59.4002 -163785 1615 -32.3794 -87438.5 4504 -1.70759 -6.77478
+vga lcdiccad eval -89.9565 -209813 5141 -47.7815 -167005 11983 -11.5624 -66370.5
+b19 iccad eval -53.5467 -99586.8 3147 -42.4668 -94296.0 8980 -22.5999 -80211.8
+edit dist ispd2 -28.7498 -37304.6 3946 -26.0549 -32962.7 6393 -23.1183 -29639.3
+mgc edit dist iccad eval -26.4511 -32655.4 4166 -18.4419 -25650.4 6634 -14.8918 -22418.2
+matrix mult ispd -25.2580 -25310.8 3590 -22.8098 -19769.5 4481 -18.6961 -18267.0
+demonstrate that our workloads are from real incremental design
+update scenarios, not from synthetic test cases.
+B. Runtime Scalability
+We further analyze the runtime scalability of IncreGPUSTA with
+respect to the number of inserted buffers, using the netcard iccad
+benchmark. Instead of the greedy buffer insertion strategy, we im-
+plemented a controlled methodology that randomly selects insertion
+positions and buffer types. This approach enabled precise control
+over insertion quantities and timing update scales. We executed
+each test configuration 3 times and averaged the results to minimize
+statistical variations. For fair comparison, identical buffer insertion
+operations were applied to both GPU timers in each experiment.
+Figure 5 reveals distinct performance patterns across different
+buffer insertion scales. When buffer insertion quantities remain
+significantly below the total net count ( k≪960615 ), IncreG-
+PUSTA demonstrates superior performance with total speedup
+ratios between 2.21×and2.96×for buffer quantities from 1 to
+1k. Both timers exhibit relatively stable core runtime because GPU
+propagation overhead depends primarily on the overall graph size.
+The actual buffer insertion component remains computationally
+negligible at these scales.
+As buffer insertion increases, the performance advantage of the
+incremental timer gradually diminishes. The total speedup ratio de-
+creases to 1.39×at 10k insertions and approaches parity ( 1.11×) at
+100k insertions. Core runtime analysis reveals two primary factors
+behind this performance convergence. First, the buffer insertion
+overhead, which scales linearly with the number of buffers in both
+implementations, consumes an increasing proportion of the total
+execution time. Second, while the overheads from kernel launches
+and memory operations are negligible for smaller workloads, they
+become progressively more significant at larger scales.1 10 100 1K 10K 100K1001,000
+# inserted buffersTotal Runtime (ms)GPU Full
+IncreGPUSTA
+(a) Total Runtime1 10 100 1K 10K 100K01232.96
+2.65
+2.352.21
+1.39
+1.11
+# inserted buffersTotal Speed-up Ratio
+(b) Total Speed-up Ratio
+1 10 100 1K 10K 100K100316
+# inserted buffersCore Runtime (ms)GPU Full
+IncreGPUSTA
+(c) Core Runtime1 10 100 1K 10K 100K01234
+3.43
+3.07 2.992.82
+2.02
+0.83
+# inserted buffersCore Speed-up Ratio
+(d) Core Speed-up Ratio
+Fig. 5: Performance of GPU full timer vs. IncreGPUSTA on
+netcard iccad with increasing inserted buffers: (a) total execution
+time, (b) total speedup ratio, (c) core runtime (excluding buffer
+insertion), and (d) core speedup ratio.
+These observations identified a threshold effect in GPU-
+accelerated incremental timing analysis. Below a certain
+modification-to-total-size ratio, performance is dominated by
+the fixed overheads of kernel launches and memory management.
+Beyond these thresholds, incremental timing consistently
+outperforms full timing approaches—a pattern particularly
+valuable for timing-driven placement and routing applications [33],
+[34], [35].
+
+--- PAGE 8 ---
+12345678910102102.2102.4102.6
+RoundRuntime (ms)GPU Full
+IncreGPUSTA
+(a) Runtime per Round123456789101,0001,5002,000
+RoundNumber of Buffers
+(b) Buffer Insertions per Round
+Fig. 6: Detailed runtime and buffer insertion comparison on net-
+card iccad using top-100 nets refinement strategy over 10 rounds.
+r e fine
+7.41%
+upda t e
+62.95%c omput e
+29.64%
+(a) GPU Full (3175 ms)
+r e fine
+20.13%upda t e
+18.35%
+c omput e
+61.52% (b) IncreGPUSTA (1108 ms)
+Fig. 7: Runtime breakdown comparing (a) GPU full timer and (b)
+IncreGPUSTA, demonstrating a 2.87 ×speedup. Levelization time
+is incorporated within the compute component.
+A notable discrepancy emerges between the iterative refinement
+in Table III and the random insertion experiments in Figure 5.
+Despite averaging 1,150 buffers per round, our iterative approach
+achieves a 2.87 ×speedup—substantially outperforming controlled
+scenarios with equivalent buffer counts. Detailed analysis of per-
+round performance in Figure 6 reveals GPU cache warming as
+the primary contributor to this phenomenon. In IncreGPUSTA,
+improved cache locality dramatically reduces memory access la-
+tencies . The full timer experiences similar cache-related benefits
+in absolute terms; however, these improvements represent only a
+negligible fraction of its overall runtime.
+C. Runtime Breakdown
+We explore deeper into the performance of IncreGPUSTA by
+conducting a runtime breakdown analysis compared to the GPU
+full timer[18]. Using the netcard iccad benchmark, We focused on
+the 10-rounds top-100 nets refinement strategy, representing real-
+world design workflows with frequent local modifications.
+Figure 7 illustrates the total runtime profile for both implemen-
+tations. The GPU full timer requires 3175ms while IncreGPUSTA
+requires just 1108ms, yielding a 2.87 ×speedup. Both implemen-
+tations follow the same workflow: refinement of critical nets, CSR
+update, and timing propagation. The refinement step consumes
+minimal time in both cases as it targets only a small part of the
+design. The most significant difference appears in the CSR update
+step, which dominates the full timer’s execution time (nearly2
+3of
+total) but constitutes less than1
+5of the incremental timer’s runtime.
+Further analysis reveals the source of these performance gains.
+The timing update phase demonstrates the most dramatic improve-
+ment, with IncreGPUSTA achieving a 9.83 ×speedup as shown in
+CPU
+reconstruct
+52.95%H2D copy
+47.05%(a) GPU Full (1998.67 ms)
+CPU update
+69.02%GPU update
+30.98% (b) IncreGPUSTA (203.33 ms)
+Fig. 8: Update runtime breakdown comparing (a) GPU full timer
+and (b) IncreGPUSTA, demonstrating a 9.83 ×speedup.
+prepare
+oudeg
+45.05%
+comb logic
+17.03%clock tree
+14.29%node2level
+23.63%
+(a) GPU Full (364 ms)
+subgraph levelize
+3.20%reconstruct
+16.80%copy
+7.20%
+node2level
+72.80% (b) IncreGPUSTA (83.33 ms)
+Fig. 9: Levelization runtime breakdown comparing (a) GPU full
+timer and (b) IncreGPUSTA, demonstrating a 4.37 ×speedup.
+Figure 8. While both implementations involve similar CPU/GPU
+operation proportions, the full update requires complete CSR
+structure memory reallocation and transfer—a significant bottleneck
+eliminated by our incremental algorithm through targeted updates
+on localized circuit modifications.
+The levelization process shows additional efficiency gains in
+runtime, with IncreGPUSTA achieving a 4.37 ×speedup as il-
+lustrated in Figure 9. In the full timer, preparing the out-degree
+array dominates execution time (nearly1
+2of the phase) due to
+complete circuit traversal. IncreGPUSTA processes only modified
+components and optimizes memory transfers through strategic use
+of device-to-device copies for unmodified levels while batching
+host-to-device transfers for modified levels.
+V. C ONCLUSION
+This paper presents IncreGPUSTA , a GPU-accelerated incre-
+mental static timing analysis engine for efficient timing updates in
+iterative design flows. We employ dual-CSR graph representation,
+heterogeneous update mechanisms, and an incremental levelization
+algorithm. Experimental results on industrial benchmarks demon-
+strate speedups of up to 3.06 ×over GPU full Timer and up to
+72.50×over CPU incremental Timer for million-scale designs.
+ACKNOWLEDGEMENT
+This work was supported in part by the National Science Foun-
+dation of China (Grant No. T2293700, T2293701), the Natural
+Science Foundation of Beijing, China (Grant No. Z230002), and
+the 111 Project (B18001).
+
+--- PAGE 9 ---
+REFERENCES
+[1] J. Bhasker and R. Chadha, Static timing analysis for nanometer
+designs: A practical approach . Springer Science & Business Media,
+2009.
+[2] J. Hu, G. Schaeffer, and V . Garg, “TAU 2015 contest on incre-
+mental timing analysis,” in IEEE/ACM International Conference on
+Computer-Aided Design (ICCAD) . IEEE, 2015, pp. 882–889.
+[3] C. Peddawad, A. Goel, B. Dheeraj, and N. Chandrachoodan, “iitrace:
+A memory efficient engine for fast incremental timing analysis and
+clock pessimism removal,” in IEEE/ACM International Conference on
+Computer-Aided Design (ICCAD) , 2015, pp. 903–909.
+[4] P.-Y . Lee, I. H.-R. Jiang, C.-R. Li, W.-L. Chiu, and Y .-M. Yang,
+“iTimerC 2.0: Fast incremental timing and cppr analysis,” in
+IEEE/ACM International Conference on Computer-Aided Design (IC-
+CAD) . IEEE, 2015, pp. 890–894.
+[5] T.-W. Huang and M. D. Wong, “OpenTimer: A high-performance
+timing analysis tool,” in IEEE/ACM International Conference on
+Computer-Aided Design (ICCAD) . IEEE, 2015, pp. 895–902.
+[6] T. Huang, G. Guo, C. Lin, and M. D. F. Wong, “OpenTimer v2: A New
+Parallel Incremental Timing Analysis Engine,” IEEE Transactions on
+Computer-Aided Design of Integrated Circuits and Systems (TCAD) ,
+vol. 40, no. 4, pp. 776–789, 2021.
+[7] W. E. Donath and D. J. Hathaway, “Distributed static timing analysis,”
+Apr. 29 2003, uS Patent 6,557,151.
+[8] T.-W. Huang, C.-X. Lin, G. Guo, and M. D. F. Wong, “Cpp-Taskflow:
+Fast Task-based Parallel Programming using Modern C++,” in Interna-
+tional Parallel & Distributed Processing Symposium (IPDPS) . IEEE,
+2019, pp. 974–983.
+[9] T.-W. Huang, D.-L. Lin, C.-X. Lin, and Y . Lin, “Taskflow: A
+Lightweight Parallel and Heterogeneous Task Graph Computing Sys-
+tem,” in IEEE TPDS , vol. 33, no. 6, 2022, pp. 1303–1320.
+[10] T.-W. Huang, M. D. Wong, D. Sinha, K. Kalafala, and
+N. Venkateswaran, “A distributed timing analysis framework for large
+designs,” in ACM/IEEE Design Automation Conference (DAC) . IEEE,
+2016, pp. 1–6.
+[11] K. E. Murray and V . Betz, “Tatum: Parallel timing analysis for
+faster design cycles and improved optimization,” in IEEE International
+Conference on Field-Programmable Technology (FPT) . IEEE, 2018,
+pp. 110–117.
+[12] Z. Guo, T.-W. Huang, and Y . Lin, “A provably good and practically
+efficient algorithm for common path pessimism removal in large
+designs,” in ACM/IEEE Design Automation Conference (DAC) . ACM,
+2021.
+[13] “OpenSTA,” https://github.com/The-OpenROAD-Project/OpenSTA.
+[14] H. H.-W. Wang, L. Y .-Z. Lin, R. H.-M. Huang, and C. H.-P. Wen,
+“Casta: Cuda-accelerated static timing analysis for VLSI designs,” in
+International Conference on Parallel Processing (ICPP) . IEEE, 2014,
+pp. 192–200.
+[15] Z. Guo, T.-W. Huang, Z. Jin, C. Zhuo, Y . Lin, R. Wang, and R. Huang,
+“Heterogeneous static timing analysis with advanced delay calculator,”
+inIEEE/ACM Proceedings Design, Automation and Test in Eurpoe
+(DATE) , 2024.
+[16] S. Lin, G. Guo, T.-W. Huang, W. Sheng, E. F. Young, and M. D.
+Wong, “GCS-Timer: Gpu-accelerated current source model based
+static timing analysis,” in ACM/IEEE Design Automation Conference
+(DAC) , 2024.
+[17] Z. Guo, T.-W. Huang, and Y . Lin, “Gpu-accelerated static timing
+analysis,” in IEEE/ACM International Conference on Computer-Aided
+Design (ICCAD) . ACM, 2020.
+[18] ——, “Accelerating static timing analysis using cpu-gpu heteroge-
+neous parallelism,” IEEE Transactions on Computer-Aided Design of
+Integrated Circuits and Systems (TCAD) , pp. 1–1, 2023.
+[19] ——, “HeteroCPPR: Accelerating common path pessimism removal
+with heterogeneous cpu-gpu parallelism,” in IEEE/ACM International
+Conference on Computer-Aided Design (ICCAD) . ACM, 2021.
+[20] G. Guo, T.-W. Huang, Y . Lin, and M. Wong, “Gpu-accelerated path-
+based timing analysis,” in ACM/IEEE Design Automation Conference
+(DAC) . ACM, 2021.[21] ——, “Gpu-accelerated critical path generation with path constraints,”
+inIEEE/ACM International Conference on Computer-Aided Design
+(ICCAD) , 2021, pp. 1–9.
+[22] G. Guo, T.-W. Huang, Y . Lin, Z. Guo, S. Yellapragada, and M. D. F.
+Wong, “A gpu-accelerated framework for path-based timing analysis,”
+IEEE Transactions on Computer-Aided Design of Integrated Circuits
+and Systems (TCAD) , pp. 1–1, 2023.
+[23] K. Gulati and S. P. Khatri, “Accelerating statistical static timing
+analysis using graphics processing units,” in IEEE/ACM Asia and
+South Pacific Design Automation Conference (ASPDAC) . IEEE, 2009,
+pp. 260–265.
+[24] Y . Shen and J. Hu, “GPU acceleration for PCA-based statistical
+static timing analysis,” in IEEE International Conference on Computer
+Design (ICCD) . IEEE, 2015, pp. 674–679.
+[25] Z. Guo, Z. Zhang, W. Li, T.-W. Huang, X. Shi, Y . Du, Y . Lin, R. Wang,
+and R. Huang, “HeteroExcept: A CPU-GPU heterogeneous algorithm
+to accelerate exception-aware static timing analysis,” in IEEE/ACM
+International Conference on Computer-Aided Design (ICCAD) , 2024.
+[26] L. P. Van Ginneken, “Buffer placement in distributed rc-tree networks
+for minimal elmore delay,” in 1990 IEEE International Symposium on
+Circuits and Systems (ISCAS) . IEEE, 1990, pp. 865–868.
+[27] J. Lillis, C.-K. Cheng, and T.-T. Lin, “Optimal wire sizing and buffer
+insertion for low power and a generalized delay model,” IEEE Journal
+of Solid-State Circuits , vol. 31, no. 3, pp. 437–447, 1996.
+[28] W. C. Elmore, “The transient response of damped linear networks with
+particular regard to wideband amplifiers,” Journal of applied physics ,
+vol. 19, no. 1, pp. 55–63, 1948.
+[29] R. Gupta, B. Krauter, B. Tutuianu, J. Willis, and L. T. Pileggi, “The
+elmore delay as bound for rc trees with generalized input signals,”
+inProceedings of the 32nd Annual ACM/IEEE Design Automation
+Conference , 1995, pp. 364–369.
+[30] Y .-M. Yang, Y .-W. Chang, and I. H.-R. Jiang, “iTimerC: Common path
+pessimism removal using effective reduction methods,” in IEEE/ACM
+International Conference on Computer-Aided Design (ICCAD) . IEEE,
+2014, pp. 600–605.
+[31] J. Rubinstein, P. Penfield, and M. A. Horowitz, “Signal delay in
+rc tree networks,” IEEE Transactions on Computer-Aided Design of
+Integrated Circuits and Systems , vol. 2, no. 3, pp. 202–211, 1983.
+[32] N. Bell and J. Hoberock, “Thrust: A productivity-oriented library for
+cuda,” in GPU computing gems Jade edition . Elsevier, 2012, pp.
+359–371.
+[33] M.-C. Kim, J. Hu, J. Li, and N. Viswanathan, “Iccad-2015 cad contest
+in incremental timing-driven placement and benchmark suite,” in
+2015 IEEE/ACM International Conference on Computer-Aided Design
+(ICCAD) . IEEE, 2015, pp. 921–926.
+[34] N. Viswanathan, G.-J. Nam, J. A. Roy, Z. Li, C. J. Alpert, S. Ramji,
+and C. Chu, “Itop: Integrating timing optimization within placement,”
+inProceedings of the 19th international symposium on Physical
+design , 2010, pp. 83–90.
+[35] D. Liu, B. Yu, S. Chowdhury, and D. Z. Pan, “Tila-s: Timing-
+driven incremental layer assignment avoiding slew violations,” IEEE
+Transactions on Computer-Aided Design of Integrated Circuits and
+Systems , vol. 37, no. 1, pp. 231–244, 2017.

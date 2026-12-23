@@ -1,0 +1,993 @@
+--- PAGE 1 ---
+1942 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 44, NO. 5, MAY 2025
+Sign-Off Timing Considerations via Concurrent
+Routing Topology Optimization
+Siting Liu ,Z i y iW a n g , Fangzhou Liu, Yibo Lin ,Member, IEEE ,B e iY u ,Senior Member, IEEE ,
+and Martin D. F. Wong ,Fellow, IEEE
+Abstract —Timing closure is considered across the circuit
+design ﬂow. Generally, the early stage timing optimization can
+only focus on improving early timing metrics, e.g., rough timing
+estimation using linear RC model or prerouting path length, sinceobtaining sign-off performance needs a time-consuming routingﬂow. However, there is no consistency guarantee between earlystage metrics and sign-off timing performance. Therefore, weutilize the power of deep learning techniques to bridge the gapbetween the early stage analysis and the sign-off analysis. Awell-designed deep learning framework guides the adjustment ofSteiner points to enable explicit early stage timing optimization.Cooperating with deep Steiner point adjustment, we propose therouting topology reconstruction to accelerate the convergence andhold a reasonable routing topology. Further, we also introduceSteiner point simpliﬁcation as a post-processing technique toavoid unnecessary routing constraints. This article demonstratesthe ability of the learning-assist framework to perform robustand efﬁcient timing optimization in the early stage with com-prehensive and convincing experimental results on real-world
+designs. With Steiner point adjustment alone, TSteiner
+Pt,c a n
+help the state-of-the-art open-source router to obtain 11.2%and 7.1% improvement for the sign-off worst-negative slackand total negative slack, respectively. Under the additionaljoint optimization with routing topology reconstruction and
+simpliﬁcation, TSteiner
+Reccan further save 25.9% optimization
+duration with a better-sign-off performance.
+Index Terms —Graph neural networks, steiner trees, timing.
+I. I NTRODUCTION
+TIMING closure [1]is critical but challenging to meet
+after the complete VLSI physical design due to the
+explosive growth in transistors. Usually, the design stages
+like placement and routing (PnR) are invoked iteratively to
+subtly and tediously adjust the gate locations and metal wire
+connections. It is considerably time-consuming to satisfy thesign-off timing closure through numerous PnR iterations.
+Received 5 April 2024; revised 30 July 2024 and 26 September 2024;
+accepted 27 October 2024. Date of publication 27 November 2024; dateof current version 23 April 2025. This work was supported in part by the
+Research Grants Council of Hong Kong, SAR, under Project CUHK14211824,
+and in part by the MIND under Project MINDXZ202404. This article wasrecommended by Associate Editor I. H. R. Jiang. (Corresponding author: Bei
+Yu.)
+Siting Liu, Ziyi Wang, Fangzhou Liu, and Bei Yu are with the Department
+of Computer Science and Engineering, The Chinese University of Hong Kong,Hong Kong, SAR (e-mail: byu@cse.cuhk.edu.hk).
+Yibo Lin is with the School of Integrated Circuits, Peking University,
+Beijing 100871, China.
+Martin D. F. Wong is with the Computer Science Department, Hong Kong
+Baptist University, Hong Kong, SAR.
+Digital Object Identiﬁer 10.1109/TCAD.2024.3506216Researchers have explored timing considerations in the
+early physical synthesis stages to address this timing closureissue. Retiming [2] in the logic synthesis stage relo-
+cates registers to reduce the cycle time while preserving
+the circuit’s functionality. In the placement stage, thenet-weighting [3]and differentiable timing objective func-
+tion [4]are proposed for timing-driven global placement.
+The Lagrangian multipliers [5]help to optimize early timing
+metrics in the detailed placement stage. However, only theprerouting timing metrics, e.g., the Elmore model analysis on
+the generated Steiner trees, are considered in these works,
+which have a considerable gap to the accurate sign-off timingmetrics.
+Further, early stage timing optimization studies have also
+been pushed to the routing stage. Sign-off timing performance
+is signiﬁcantly affected by the routing strategies. Modern
+routing frameworks always set wirelength as the ﬁrst-orderoptimization objective. Speciﬁcally, the most widely used
+routers apply the Steiner minimum tree construction to split
+the multipin nets into a set of two-pin nets to controlthe routed wirelength. The generated Steiner trees limit the
+routing topology during the following routing process and
+somehow determine the post-route performance. To considertiming performance in the routing topology generation stage,
+researchers [6],[7]have set the path length minimization as
+the optimization target with strategies like min-max resourcesharing [8]and [9]considers a novel Steiner shallow-light
+tree algorithm for path length control. In the detailed rout-
+ing stage, timing optimization was also considered duringtrack assignment via net weighting and detour [10],[11].
+Besides optimizing metal wire connections, [12],[13] inte-
+grated timing-driven consideration to the layer assignment
+algorithms and beneﬁted from the availability of different
+metal layers. Various efforts have been applied to the earlyphysical synthesis stage to save the turnaround time under
+the timing closure requirement. Notably, all the works above
+are not directly targeted at the sign-off timing performancebut optimize the early timing metrics due to the high-
+acquisition cost of sign-off timing evaluation. Therefore, the
+physical synthesis engine urgently demands efﬁcient sign-off timing evaluation for a more accurate early stage timing
+consideration.
+Fortunately, recent progress in machine learning has per-
+mitted fast and precise sign-off timing evaluation. For the ﬁrsttime, Barboza et al. [14] proposed a two-stage framework
+with carefully selected features (e.g., pin capacitance and net
+1937-4151 c/circlecopyrt2024 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.
+See https://www.ieee.org/publications/rights/index.html for more information.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 2 ---
+LIU et al.: SIGN-OFF TIMING CONSIDERATIONS VIA CONCURRENT ROUTING TOPOLOGY OPTIMIZATION 1943
+length) for sign-off net delay prediction in the prerouting stage.
+PERT traversals [15] are then applied to obtain the global
+timing metrics, i.e., endpoint slack. For further promotion,
+He et al. [16] extracted more detailed timing-relative features
+from a look-ahead RC network. Moreover, to directly evaluatethe global timing metrics, Guo et al. [17] developed an end-
+to-end graph learning model inspired by static timing analysis
+(STA). Reference [18] further adopts multimodal fusion to
+consider the effect of complicated timing optimization tech-
+niques successfully. Overall, these studies demonstrate the
+feasibility of predicting sign-off time performance with adeep learning framework and open new avenues for fast and
+accurate early stage timing optimization.
+This article focuses on explicit sign-off timing optimization
+at the prerouting stage to accelerate the timing closure
+process. As mentioned before, Steiner tree construction isthe routing topology generation step for the most widely
+used routing frameworks to reduce the problem complexity.
+In that case, we propose an efﬁcient and effective deeplearning-assist optimization framework, TSteiner , to optimize
+the routing topology for better-sign-off timing performance
+via routing topology optimization. We provide two versionsof TSteiner in this work. Extended from the preliminary
+version, TSteiner
+Pt[19] with only learning-guided Steiner
+point adjustment, TSteinerRecfurther adapts routing topology
+reconstruction to accelerate the optimization convergence and
+a post-optimization topology simpliﬁcation technique to avoid
+unnecessary topology constraints.
+TSteiner framework exploits the power of graph learning to
+build a precise sign-off timing evaluator that utilizes the rela-
+tionship between the sign-off timing metrics and the routing
+topology. On top of this learning-assist timing evaluator, we
+build an adaptive optimization framework to iteratively adjustthe routing topology, including Steiner point positions and
+the tree topology, in the early stage for better-sign-off timing
+performance. Our proposed TSteiner framework is integratedas the prerouting stage of a state-of-the-art (SOTA) open-
+source design ﬂow (Fig. 1) and evaluated the sign-off timing
+performance on a set of open-source real-world designs fromthe previous learning-based timing prediction work [17].
+The major contributions of this article are listed as follows.
+1) For the ﬁrst time, we propose a concurrent early stage
+timing optimization framework, TSteiner , based on a
+customized graph learning framework to guide routing
+topology optimization.
+2) Extended from the preliminary work, TSteiner
+Pt[19],
+with learning-guided Steiner point adjustment alone,
+TSteinerRecfurther includes routing topology recon-
+struction during the optimization iterations to accelerate
+convergence and a post-opt topology simpliﬁcation tech-
+nique.
+3) The proposed TSteiner framework is fully automated
+with an adaptive stepsize scheme and the auto-convergence scheme, so there is no need to manually set
+the stepsize and the number of optimization iterations
+for designs.
+4) We conduct comprehensive experiments on real-world
+designs by integrating our TSteiner into the modern
+Fig. 1. Physical design ﬂow with TSteiner techniques marked as blue
+blocks, including learning-guided Steiner point adjustment, routing topologyreconstruction, and routing topology simpliﬁcation.
+SOTA open-source routing ﬂow. Compared to an
+averaged 11.2% and 7.1% improvement for sign-off
+worst and total negative slack (tns) bring by thelearning-guided Steiner point adjustment ( TSteiner
+Pt),
+theTSteinerRecframework with additional reconstruc-
+tion and simpliﬁcation techniques can save 25.9%optimization runtime and gain an average of 13.9% and
+8.0% on the worst-negative slack (wns) and tns.
+The remainder of this article is organized as follows.
+Section IIintroduces timing closure, the background of Steiner
+points, and the problem formulation. Section IIIpresents algo-
+rithm details of the proposed TSteiner framework. Section IV
+presents and analyzes the experimental results of TSteiner.
+Finally, Section Vconcludes this article.
+II. P
+RELIMINARIES
+A. Timing Closure
+Ensuring the correct functionality of a circuit design ﬂow
+heavily relies on meeting the sign-off timing requirements,
+which poses a critical challenge that needs to be addressed.
+To analyze the timing, we extract timing paths from the
+netlist. Each timing path consists of a startpoint and an
+endpoint. The startpoint can either be a primary input (PI)
+or the output pin of a register, while the endpoint can be aprimary output (PO) or the input pin of a register.
+To achieve timing closure, the delay of each timing path
+must satisfy speciﬁc constraints, such as being less than asingle clock cycle. A timing violation occurs when the slack,
+denoted as s
+e=re−ae, for a timing path endpoint ebecomes
+negative. Here, rerepresents the required time for e, and ae
+denotes the arrival time of e.
+To evaluate the timing performance, we use two signiﬁcant
+metrics here: 1) wns w(·)and 2) tns t(·). These metrics can
+be calculated as follows:
+w(·)=minese
+t(·)=/summationdisplay
+e{min{0,se}}. (1)
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 3 ---
+1944 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 44, NO. 5, MAY 2025
+Fig. 2. Relationship between Steiner tree and routing topology. The green
+lines are the RSMT of the given net pins and the blue wires represent the
+routing topology following the generated Steiner tree.
+While timing awareness has been incorporated into various
+stages of the physical design ﬂow, previous academic endeav-
+ors have primarily concentrated on enhancing early timing
+metrics. These metrics typically involve evaluating linear RCtiming models and path lengths.
+This has motivated us to seek a more explicit approach to
+directly optimize the sign-off timing performance, speciﬁcallythe wns and tns metrics.
+B. Routing Topology and Steiner Tree
+Routing is typically divided into two stages: 1) global
+routing and 2) detailed routing. In the global routing stage,
+rough routing is performed on a coarse grid graph to provideinitial guidance for the subsequent detailed routing stage.
+Detailed routing, on the other hand, operates on a ﬁne grid
+graph to establish connections between real metal wires whileminimizing design rule violations, following the guidance
+provided by global routing.
+The generation of a Steiner minimum tree plays a crucial
+role in the overall routing process. This step decomposes
+multipin nets into a set of two-pin nets, simplifying thecomplexity of the routing problem. The rectilinear Steiner
+minimum tree (RSMT) problem can be deﬁned as follows,
+Deﬁnition 1 (RSMT): Given a set of net pins Pofnpoints,
+the RSMT construction is to ﬁnd a set Sof additional Steiner
+points such that the minimum spanning tree over {P∪S}has
+minimum cost., e.g., the sum of the rectilinear, or Manhattan,distances on all the connected edges.
+As illustrated in Fig. 2, the modern Steiner minimum
+tree is constructed on the Hannan grid graph [20] using
+the given net pins, with the aim of minimizing the total
+wirelength required to connect all the net pins. According to
+the deﬁnition of Steiner trees in [20], we suppose a Steiner
+tree of n nodes can only have at most ( n–1) Steiner points
+in this work. Recently, deep learning techniques are actively
+used in the Steiner tree construction to efﬁciently solve theRSMT problem [21],[22],[23]. Speciﬁcally, Liu et al. [22]
+proposed a novel Steiner tree sequence encoding and then
+applies reinforcement learning to efﬁciently generate a avail-
+able RSMT solution with good wirelength. The generated
+Steiner tree determines the routing topology, as it providesthe positions of Steiner points and the connections between
+them. Consequently, the placement of Steiner points and
+the connections in the Steiner tree signiﬁcantly impact thesubsequent routing topology and can impose limitations on the
+routing performance.Fig. 3. Distribution of sign-off tns ratio of the updated solution with 10–50
+times random Steiner point disturbance (within 5-grid region) to the originalone. The larger the ratio deviates from 1, the greater the impact is.
+Techniques, such as the Steiner point adjustment, routing
+topology reconstruction, and routing topology simpliﬁcation,
+are introduced in this work to optimize the routing topology.
+These techniques aim to optimize the positions of the Steinerpoints and the connections between two pins, with speciﬁc
+objectives, such as improving sign-off timing performance.
+C. Timing Optimization via Steiner Point Adjustment
+In general, cells in a circuit design have strict geometric
+constraints, such as nonoverlapping, as they represent physical
+objects. On the other hand, Steiner points serve as auxiliarypoints in the post-placement stage and do not have such strict
+geometric constraints or predeﬁned sizes.
+Remarkably, our research has revealed that a random distur-
+bance in the positions of Steiner points can exert a noteworthy
+inﬂuence on the sign-off timing performance, as illustrated
+in Fig. 3, where the random disturbance is applied to all the
+Steiner points as same to the setting of our routing topology
+optimization. However, it is important to note that the impact
+of such random movement is considerably unstable, resultingin only a minor average performance impact (with a ratio close
+to 1.0).
+These ﬁndings highlight the potential of utilizing Steiner
+point adjustment for timing optimization and emphasize the
+need for better guidance in determining their movement.
+Previous studies have focused on Steiner tree-based early stage
+timing optimization, considering longest path lengths as the
+objective. However, the overall timing performance includesthe net delay and the cell delay, which inﬂuence each other in
+a complex way
+Therefore, there is a clear demand for more effective
+algorithms that incorporate early stage timing-driven Steiner
+point adjustment to achieve better-timing performance.
+D. Graph Neural Networks
+Graph neural networks (GNNs) have become an attractive
+framework for mining graph data [24]. The most popular
+GNNs follow an iterative message-passage scheme. Given agraph G=/angbracketleftV,E/angbracketright, a hidden embedding h
+(k)
+ucorresponding
+to each node u∈Vis updated according to information
+aggregated from u’s graph neighborhood N(u)during each
+message-passing iteration in a GNN. The kth updating process
+can be expressed as
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 4 ---
+LIU et al.: SIGN-OFF TIMING CONSIDERATIONS VIA CONCURRENT ROUTING TOPOLOGY OPTIMIZATION 1945
+h(k+1)
+u=UPDATE(k)/parenleftBig
+h(k)
+u,AGGREGATE(k)/parenleftBig
+h(k)
+v∀v∈N(u)/parenrightBig/parenrightBig
+=UPDATE(k)/parenleftBig
+h(k)
+u,m(k)
+N(u)/parenrightBig
+(2)
+where UPDATE and AGGREGATE are differentiable func-
+tions and mN(u)means the “message” aggregated from u’s
+graph neighborhood N(u). With Kiterations, we can deﬁne
+node u’s embedding zuas
+zu=hK
+u∀u∈V. (3)
+GNNs based on the message-passing framework have shown
+superior efﬁcacy in learning graph structures. Recently, GNNs
+have gained popularity in the electronic design automation
+(EDA) community [25] because the circuits can be naturally
+represented as graphs.
+E. Problem Formulation
+Deﬁnition 2 (Timing-Driven Routing Topology
+Optimization): Given an initial Steiner tree set ST=
+{T1,T2,..., Tn},Ti=(Vi
+c,Vi
+s,Ei), where Vi
+cis the set of
+cell nodes, Vi
+sis the set of Steiner nodes and Eimeans the
+edges connecting Vi
+candVi
+sof the ith Steiner tree, our task
+is to reﬁne the position (Xs,Ys)ofVs={Vi
+s,1≤i≤n}and
+optimize the connections in Steiner trees in the prerouting
+stage to obtain better- sign-off timing performance.
+III. A LGORITHM
+In this section, we will illustrate our solution, TSteiner,
+for timing-driven routing topology optimization. The overall
+ﬂow is ﬁrst mentioned to guide the following details on the
+optimization gradient generation and the routing topologyoptimization process.
+A. TSteiner
+Before diving into the details of the TSteiner framework, we
+ﬁrst illustrate the overall ﬂow in Fig. 4. The TSteiner can be
+split into three parts. First, given the initial (updated) Steinertrees, a differentiable sign-off timing prediction engine gener-
+ates the corresponding topology optimization gradients. Then,
+TSteiner applies the topology optimization gradients to guideSteiner point reﬁnement with routing topology reconstruction.
+Note that the optimization gradient generation and routing
+topology optimization are executed iteratively and alternately
+until the convergence is obtained. We applied the same sign-off
+timing prediction engine to evaluate the convergence. After allthe optimization iterations, a routing topology simpliﬁcation
+strategy is proposed to remove the redundant Steiner points to
+leave more optimization space for the subsequent stages.
+B. Optimization Gradient Generation
+The foundation of our gradient generation framework is
+building the relationship between sign-off timing performance
+and Steiner point positions. Speciﬁcally, we utilize the trending
+GNN to construct an accurate sign-off timing evaluation modelwith Steiner point position information as input. The gradients
+for each Steiner point can then be generated automatically withFig. 4. Overall ﬂow of TSteiner framework, including the optimization
+gradient generation, the routing topology optimization, and the routing
+topology simpliﬁcation.
+the model’s backward propagation procedure. Speciﬁcally, the
+timing evaluation problem is formulated as follows,
+Deﬁnition 3 (Sign-Off Timing Evaluation): Given a Steiner
+tree solution ST, timing evaluation is to ﬁnd an estimator Tto
+evaluate the sign-off timing metrics T(ST), i.e., arrival time at
+each pin.
+Unfortunately, all previous ML-driven prerouting timing
+evaluators [14],[16],[17] did not consider Steiner points.
+In this article, we design a customized model to integrateSteiner trees into the SOTA prerouting timing prediction
+framework [17].
+Timing Evaluation Model Initialization: Unlike [17], which
+builds the graph solely from netlist connections, we construct
+an additional graph from the Steiner trees. The two graphs are
+denoted as the netlist graph and Steiner graph, respectively,
+as shown in Fig. 5. Precisely, the netlist graph reﬂects con-
+nections between pins, which is heterogeneous with two edgetypes: 1) cell edge and 2) net edge. Each cell edge links one
+input pin of a cell with its output pin, while each net edge
+connects a net’s drive pin to one of its sink pins. On the otherhand, the Steiner graph is node-heterogeneous with two types
+of nodes, Steiner nodes and pin nodes, to distinguish Steiner
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 5 ---
+1946 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 44, NO. 5, MAY 2025
+Fig. 5. Overview of our proposed gradient generation ﬂow driven by a customized timing evaluation model. The purple and green dots represent pin nodes ,
+while the blue triangle represents Steiner nodes. The forward inference starts from bidirectional propagation on the Steiner graph, followed by the propagation
+on the netlist graph. Steiner graph broadcast and Steiner graph reduce are included in the bi-directional net propagation. Further, the blue lines de pict the pin
+embedding propagation on the netlist graph. The forward propagation is applied to obtain the pin arrival time evaluation, while the backward propaga tion is
+used to collect the Steiner node gradients.
+points from pins. As for edges, they are also heterogeneous,
+with Steiner edges and net edges. Note that we level both the
+Steiner graph and netlist graph according to the source-sink
+relationship to facilitate the message-passing.
+Timing Evaluation Model Inference: We propose a two-
+stage message-passing scheme with the above two graphs
+to fuse information from Steiner trees and netlists. Thescheme begins by aggregating information from the Steiner
+graph, which can be divided into two steps: 1) broadcast and
+2) reduce. In the broadcast step, information ﬂows from eachnet’s drive pin to sink pins along the Steiner edges, as denoted
+by the purple lines in Fig. 5. During broadcasting, information
+on the drive pin and associated Steiner points are aggregatedto each sink pin and fused to update the features of the sink
+pins. Then, in the reduce step, the updated sink pins’ features
+ﬂow backward to the drive pin along the net edges to renew
+the drive pin’s feature, as denoted by the green lines in Fig. 5.
+The steps above are repeated until the Steiner tree informationis fully fused. In practice, we set three iterations.
+After the message-passing on the Steiner graph, the Steiner
+point position information, which we are interested in, hasbeen aggregated into the related pins’ features. The updated
+pin features are then propagated on the netlist graph in topo-
+logical order (denoted by the blue edges in Fig. 5) to generate
+pin node embeddings, which can be used for predicting pin-
+wise arrival time. Due to the page limitation, readers can
+refer to the propagation model in [17] for details about input
+features and the message-passing on the netlist graph.
+Having the well-trained sign-off timing evaluator T,t h e
+sign-off timing metrics (wns and tns) can be evaluated basedon the predicted endpoint arrival time, as introduced in (1).
+Then, the timing penalty can be calculated using the following
+equation:
+P(T(S
+T))=λww(T(ST))+λtt(T(ST)) (4)where w(T(ST))andt(T(ST))denote the evaluated wns and
+tns.λwandλtare the weights for wns and tns, respectively.
+Timing Penalty Smoothing: As the formal formulations of
+wns and tns contain minimum or maximum operation, directlyapplying the above penalty for backward propagation leads to
+a cut-off in some timing paths. However, timing optimization
+should consider all of the pins and paths globally. To overcomethe above drawback, we smooth the minimum and maximum
+operations in the computation of wns and tns. To be more
+speciﬁc, we replace the maximum operation with the Log-Sum-Exp function LSE as follows:
+LSE(x
+1,x2,..., xn)=γlog/parenleftBiggn/summationdisplay
+i=1expxi
+γ/parenrightBigg
+(5)
+where γis the parameter for the degree of smoothing, and
+a larger γindicates smoother results and lower accuracy.
+Similarly, the minimum operation can be treated as the max-imum operation of the inverse values. Finally, the smoothed
+penalty function P
+γ(T(ST))can be expressed as
+Pγ(T(ST))=λwwγ(T(ST))+λttγ(T(ST)) (6)
+where wγ(·)and tγ(·)denote the smoothed version of
+w(·)and t(·), respectively. With the smoothed penalty, the
+timing optimization gradients w.r.t. Steiner points positions
+(∇XsP,∇YsP)can be computed automatically via backward
+propagation, which is then used in our concurrent Steiner point
+reﬁnement ﬂow as described in Algorithm 1. Since we only set
+the feature of Steiner nodes’ positions as “gradient required,”
+no gradient will be calculated for other features, e.g., pin node
+positions.
+C. Routing Topology Optimization
+Having sign-off timing gradients ∇X(t)
+sPw.r.t. the Steiner
+points’ X coordinates X(t)
+sin the tth optimization iteration, a
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 6 ---
+LIU et al.: SIGN-OFF TIMING CONSIDERATIONS VIA CONCURRENT ROUTING TOPOLOGY OPTIMIZATION 1947
+concurrent Steiner point reﬁnement algorithm will be applied
+to update X(t)
+swith the stochastic optimization algorithm
+stochastic optimizer (SO) described as follows:
+m(t)
+x=(1−β1)·∇X(t)
+sP
+v(t)
+x=(1−β2)·/parenleftBig
+∇X(t)
+sP⊙∇X(t)
+sP/parenrightBig
+X/prime(t)
+s=X(t)
+s−θ·m(t)
+x/radicalBig
+v(t)
+x+/epsilon1(7)
+where θis the stepsize to optimize Steiner point positions; and
+β1,β2, and/epsilon1are the hyperparameters. The update process for
+Y(t)
+sis similar to (7)and shares the same hyperparameters.
+To boost the performance of our method on designs with
+various scales, we propose an adaptive stepsize scheme that
+automatically generates customized stepsize θﬁtting every
+design. Given the initial Steiner trees set ST, our adaptive
+stepsize scheme Adaptive_Theta can be divided into three
+steps.
+1) Obtain the initial timing gradient (∇XsP,∇YsP)w.r.t. the
+given Steiner point positions (Xs,Ys).
+2) Apply a small move
+X/prime
+s=Xs+α∇XsP
+Y/prime
+s=Ys+α∇YsP (8)
+where αis a hyperparameter to control the scale of θ.
+3) Obtain the updated timing gradient (∇X/primesP,∇Y/primesP).
+The adaptive stepsize is then calculated as follows:
+θ=/vextendsingle/vextendsingle(Xs,Ys)−/parenleftbig
+X/prime
+s,Y/prime
+s/parenrightbig/vextendsingle/vextendsingle
+2/vextendsingle/vextendsingle/parenleftbig
+∇XsP,∇YsP/parenrightbig
+−/parenleftbig
+∇X/primesP,∇Y/primesP/parenrightbig/vextendsingle/vextendsingle
+2. (9)
+With the adaptive stepsize scheme, our concurrent Steiner
+point reﬁnement framework is described in Algorithm 1.T h e
+algorithm begins by initializing variables and setting up the
+optimizer (lines 1–5). Followed is the main part of the algo-rithm that conducts reﬁnement recursively until convergence.
+In the tth iteration, the Steiner point positions are updated
+using (7)to obtain the temporary Steiner trees S/prime(t)
+T(line 7).
+S/prime(t)
+Twill be stored if it achieves better-(evaluated) sign-off
+timing performance (wns or tns). Elsewise, S(t)
+Tfrom the
+previous iteration will be restored (line 13). The optimizationprocedure stops when the sign-off timing metrics are fully
+optimized (line 19) or it reaches the maximum optimization
+iterations N(line 16).
+D. Routing Topology Reconstruction
+The Steiner point adjustment aims to optimize the Steiner
+point positions based on learned information and previous
+design data. While this adjustment can improve timing
+performance, it is possible for the moved Steiner points
+to deviate signiﬁcantly from their original positions. This
+deviation may result in wirelengths that are difﬁcult to controlor manage effectively. In [19], we tried to set the same move
+boundary for each Steiner point.
+Having the optimized Steiner point positions, we pro-
+pose routing topology reconstruction to save the unnecessary
+detours as shown in Fig. 6. As described in Deﬁnition 1,t h eAlgorithm 1 Concurrent Steiner Point Reﬁnement. The
+Adaptive Step Size Scheme ( Adaptive_Theta ) and SO Are
+Applied to Optimize the Steiner Point Positions Using (7)
+Input: ST: initial Steiner trees; T: pretrained timing
+prediction model; N: maximum optimization iterations; μ:
+converge ratio.
+1:init_wns ←w(T(ST));best_wns ←w(T(ST));
+2:init_tns ←t(T(ST));best_tns ←t(T(ST));
+3:θ←Adaptive_Theta (ST);
+4:t←0;S(0)
+T←ST;X(0)
+s←Xs;Y(0)
+s←Ys;
+5:Initialize the optimizer SOwithθ;
+6:repeat
+7: S/prime(t)
+T←SO(S(t)
+T,(∇X(t)
+sP,∇Y(t)
+sP));
+8: wns←w(T(S/prime(t)
+T));tns←t(T(S/prime(t)
+T));
+9: ifwns>best_wns ortns>best_tns then
+10: best_wns ←wns;best_tns ←tns;
+11: S(t+1)
+T←S/prime(t)
+T;
+12: else
+13: S(t+1)
+T←S(t)
+T;
+14: end if
+15: t←t+1;
+16: ift≥Nthen
+17: break;
+18: end if
+19:untilinit_wns −best_wns
+init_wns>μ orinit_tns −best_tns
+init_tns>
+μ
+20:return S(t)
+T(Resulting Steiner Trees)
+Fig. 6. Routing topology reconstruction with minimum spanning tree
+generation. The original nodes and tree segments are colored green, while the
+optimized ones are purple. The current root during the reconstruction process
+is colored in red and the ﬁnal routing topology is marked with a red dashedcircle.
+Steiner minimum tree is to obtain the minimum spanning tree
+to connect the point set, including both net pins and Steinerpoints, under the minimum cost. Therefore, we adopt Prim’s
+algorithm in TSteiner to rebuild the routing topology with
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 7 ---
+1948 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 44, NO. 5, MAY 2025
+Fig. 7. Routing topology simpliﬁcation by removing redundant Steiner points
+to alleviate unnecessary topology limitations. Here, s2is removed since it
+only connects two nodes in the given routing topology.
+the source pin as the start root and control the signal paths
+with optimized point positions. Note that the popular Steiner
+tree construction algorithms are not applied since they willgenerate more Steiner points and make the process more and
+more complicated. The updated routing topology is reﬂected
+on the Steiner graph in the previously introduced gradientgeneration ﬂow.
+Our proposed optimization ﬂow uses the routing topology
+reconstruction in speciﬁc cycles to optimize our iterations, asshown in Fig. 4. Further, the routing topology applied in the
+subsequent routing stages also takes advantage of the routing
+topology reconstruction.
+E. Routing Topology Simpliﬁcation
+With the cooperation of routing topology optimization and
+reconstruction, our TSteiner framework will output results
+with optimal performance after convergence. It is worth notingthat our graph learning model only capture the position
+information from Steiner point and calculate the distance based
+on the Steiner graph connection information, which makesour model treats the Steiner graph with a similar Manhattan
+distance as similar timing performance. However, if the Steiner
+point only connect to 2 pins, the subsequent routing processwill obey this unnecessary limitation and bring unnecessary
+detours. In Fig. 6, it can be noticed that s
+2no longer plays
+the role of a Steiner point but only connects two nodes afterreconstruction. This causes s
+2to be redundant and will limit
+the routing performance. Therefore, we propose the routing
+topology simpliﬁcation as a post-processing technique.
+As illustrated in Fig. 7, TSteiner will remove the redundant
+Steiner points, like s2here, and directly build a routing
+topology edge between the two nodes they are connected
+to. The idea of our routing topology simpliﬁcation is direct
+but very important for routing topology optimization with therouting tree reconstruction technique to alleviate unnecessary
+topology constraints. We also conducted an ablation study to
+show the importance of routing topology simpliﬁcation for anoptimization ﬂow with reconstruction.
+IV . E
+XPERIMENT RESULTS
+A. Experiment Setting
+Experiment Environment: We develop our concurrent
+routing topology reﬁnement framework with DGL [26],
+Pytorch [27], and C ++. The customized timing evaluation
+model is trained and tested on a Linux machine with 16 Intel
+Xeon Gold 6226R cores (2.90 GHz), 1 GeForce RTX 3090Ti graphics card, and 24 GB of main memory. The input
+features of Steiner graph and netlist graph described in Fig. 5are extracted after the initial routing topology generation as
+s h o w ni nF i g . 1. We obtain the pin arrival time (ground truth
+labels) from Cadence Innovus’s reports
+1after TritonRoute [28]
+completes the detailed routing. Note that the cell delay is
+around 50 ×–200×over the neighbor net delay under Skywater
+130-nm process design kit (PDK). Cooperating with the bi-
+directional net forward propagation, our TSteiner framework
+would reduce the cell delay by optimizing the input transitionand output load with updated routing topologies. Further,
+we verify the efﬁcacy of the TSteiner
+Recframework over
+the previous early stage timing optimization methods byintegrating before the modern SOTA routing ﬂow to guide
+the early stage timing-driven routing topology reﬁnement.
+Note that the integrated routing ﬂow is running on the same
+machine.
+Experiment Flow: The initial routing topology solution is
+generated by a widely used Steiner minimum tree construc-
+tion algorithm, FLUTE [29], followed by the edge shifting
+technique [30] for congestion alleviation. Then, the proposed
+routing topology reﬁnement framework is applied to optimize
+the Steiner point positions and the routing topology. Having
+the optimized routing topology, the modern SOTA open-source routing ﬂow, CUGR [31] as the global router and
+TritonRoute [28] as the detailed router, is followed to generate
+the ﬁnal routing solution. Note that the maximum DR itera-tions in TritonRoute here is ﬁxed to 20 iterations. Both of them
+are running with eight threads. Dr.CU [32] is not used here
+since it cannot produce available detailed routing solutionswith too many design rule violations on our generated real-
+world designs. In addition, we apply the industry-leading
+commercial tool, Cadence Innovus, to complete the placement
+stage and obtain sign-off timing analysis reports.
+2All the
+design ﬂows are solution-deterministic.
+Experiment Dataset: We prepare ten real-world open-source
+designs for evaluation. All the designs are obtained from
+OpenCores [33] and synthesized with the open-source 130-
+nm PDK [34] as the same conﬁguration to [17]. Note that
+since some open-source designs in [17] can not be routed
+successfully by the open-source routing ﬂow, we use the tensuccess designs as our evaluation benchmark here.
+B. Sign-Off Timing Prediction Performance
+The circuit benchmarks are split into training and testing
+sets with the benchmark statistics listed in Table I. The training
+and testing sets are determined by design scale in order to
+make balance. Note that the separate strategy is only for thegraph learning model training and all the designs are applied to
+evaluate our proposed routing topology reﬁnement ﬂow. The
+timing evaluation model is trained on the training set with alearning rate of 5 e−4.
+Our sign-off timing evaluation model is employed to predict
+the arrival time on each pin. Furthermore, we extract thepredicted arrival time on the endpoints to compute the required
+timing metrics (wns and tns). Speciﬁcally, the R
+2score is an
+1report_cell_instance_timing [get_cells -hier
+-hsc /] .
+2Use the Tcl command “ timeDesign -postRoute ” with OCV mode.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 8 ---
+LIU et al.: SIGN-OFF TIMING CONSIDERATIONS VIA CONCURRENT ROUTING TOPOLOGY OPTIMIZATION 1949
+TABLE I
+BENCHMARK STATISTICS .THETENBENCHMARKS ARERANDOMLY
+SPLIT INTO THE UPPER SIXBENCHMARKS FOR TRAINING AND THE
+LOWER FOUR FOR TESTING .“ #E NDPOINTS ”REPRESENTS THE NUMBER
+OFTIMING PATHS AND “CLOCK ”M EANS THE CLOCK CYCLE (NS)
+important metric to evaluate the coefﬁcient of determination
+in statistics (the closer to 1, the better), and the formalformulation of R
+2score with ground truth {g1,g2,..., gn}and
+the predicted value {y1,y2,..., yn}is
+¯g=1
+nn/summationdisplay
+i=1gi,R2=1−/summationtext
+i(gi−yi)2
+/summationtext
+i(gi−¯g)2. (10)
+Our proposed timing evaluation model can accurately
+predict sign-off timing metrics. Particularly, the R2scores
+of the arrival time prediction on all pins are 0.9959 in the
+training cases and 0.9280 in the testing cases, indicating thatour timing evaluation framework well models the pin arrival
+time. Since the calculations of wns and tns are based on the
+endpoints’ arrival time, we also list the R
+2scores for endpoint-
+only prediction. The results show that the proposed evaluation
+model consistently performs well on the endpoints.
+C. Sign-Off Timing Optimization Performance
+In this article, TSteinerRecincludes the full three
+stages, optimization gradient generation, routing topology
+optimization with reconstruction and simpliﬁcation, whilethe TSteiner
+Pt[19] only concludes the optimization gradient
+generation and the routing topology optimization without
+reconstruction. Here, TSteinerRecutilizes the same evaluation
+model to TSteinerPtwithout further training. We also set
+SALT [9]as targeting at the minimal path length to compare
+our TSteinerRecto the traditional early stage timing consider-
+ation in routing topology generation.
+Within both concurrent routing topology optimization ﬂows,
+TSteinerPt[19] and TSteinerRec, we initialize λwas−200.0
+andλtas−2.0. To smooth the penalty function described in
+Section III-B ,w es e t γas 10.0. αin adaptive stepsize generation
+is set to 5.0, and the converge rate μin the concurrent Steiner
+point reﬁnement stage is set to 0.1. Starting from the ﬁfth
+iteration, we increase λwandλtby 1% in each following iteration
+since the Steiner points may have already been optimized
+enough with ﬁve iterations. The routing topology reconstruction
+is called by every ﬁve optimization iterations in TSteinerRectosave the reconstruction runtime. Lastly, For each design, we
+constrain the largest moving distance according to the widthand length of the global routing grid graph. All the reported
+metrics are obtained from Cadence Innovus.
+With the above setting, Table IIshows the detailed sign-off
+timing metrics comparison on the wns, tns, and the number
+of violated timing paths(#vios). As illustrated in Table II,
+directly considering path length as the early timing met-ric to optimization, as introduced in SALT [9], majorly
+optimize the wns but is hard to optimize the global tns.
+jpeg_encoder ’s routing guides generated by the CUGR
+global router with SALT [9]conﬂicts the track assign-
+ment requirement in TritonRoute, resulting in unavailable
+routing solution. Therefore, we remove jpeg_encoder
+from the column “w/ SALT.” On the other hand, concluded
+from Table II, with an early stage timing optimization strategy,
+either TSteiner
+Pt[19] or our TSteinerRec, before the modern
+routing ﬂow indeed helps to improve the sign-off timing
+performance on both the local wns and the global tns.
+In detail, on the one hand, TSteinerPtcan obtain an averaged
+11.2%, 7.1%, and 3.3% improvement on the wns, tns, and
+the number of violated timing paths, respectively, with 32%runtime overhead. On the other hand, the TSteiner
+Recwith
+additional routing topology reconstruction and simpliﬁcation
+techniques can further extend the optimization improvementson wns and tns to 13.9% and 8% with only 14.3% runtime
+overhead. At the same time, since the absolute values of the
+worst and tns largely depend on the set clock frequency, wefocus on the comparison of wns here, because it can represent
+the maximum frequency allowed for each design. We can see
+from Table II, TSteiner
+Reccan optimize the wns up to 58.1%
+while TSteinerPt[19] can only bring up to 45.8% beneﬁt. Also,
+we separate the designs in Table IIand give the averaged
+performance for the training and testing designs, respectively.
+The results show that whether on the model training set or the
+test set, the optimization performance is good enough.
+Further, we statistic the slack distributions in different
+stages to show the necessity of adapting sign-off timing
+performance to guide the early stage optimization. We pickdes3 andjpeg_encoder as the examples in Fig. 8(a)
+and (b), respectively. To begin with, the pre-CTS slack
+distribution has a huge gap to the post-Route one as shownin the purple and blue distributions. Then, by comparing the
+post-Route slack distribution with or without our proposed
+TSteiner
+Recoptimization stage, we can ﬁnd that our learning-
+guided routing topology reﬁnement can not only optimize
+the wns, but also optimize the whole distribution closer
+to 0.0.
+The above performance analysis demonstrates that our
+TSteinerRecwith full routing topology optimization ﬂow is
+better than simply reﬁning the Steiner point positions in [19].
+Also, the early stage timing optimization is crucial for the
+sign-off timing performance.
+D. Runtime Analysis
+To better understand the overhead of running time and
+whether the early stage optimization can beneﬁt the subsequent
+running process, we list the runtime breakdown in Table III.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 9 ---
+1950 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 44, NO. 5, MAY 2025
+TABLE II
+SIGN-OFFTIMING METRICS COMPARISON BYINTEGRATING DIFFERENT EARLY STAGE TIMING OPTIMIZATION STRATEGIES INTO THE MODERN
+OPEN-SOURCE ROUTING FLOW.HERE,WNS ,TNS,AND #VIOS REPRESENT THE WORST -NEGATIVE SLACK ,THE TOTAL NEGATIVE SLACK ,AND THE
+NUMBER OF TIMING VIOLATED PATHS
+(a)
+(b)
+Fig. 8. Slack Distribution Comparison Among Different Settings, Including Pre-CTS, Post-Route Without Our TSteinerRecOptimization Stage, and Post-
+Route With TSteinerRec. Here, We Select Two Different Designs des3 andjpeg_encoder and Only Statistic the Negative Slack. “Count” Means the
+Number of Endpoints Within Each Slack Range. (a) des3 .( b )jpeg_encoder .
+In Table III, opt represents the early stage timing optimization
+part, while global and detailed are separate global and detailed
+routing ﬂows. As illustrated in Table III, the utilization of early
+stage optimization can save the running time of the detailedrouting stage by 6.6% and 8.6% on average. It points to the
+fact that early stage timing optimization can further reduce
+design rule violations since it reduces routing detours andoptimizes the use of routing resources. The running time of
+the global routing stage increases slightly since the update of
+Steiner point and routing topology with optimization resultsis included. It is also worth noting that the running time of
+routing topology optimization can be largely saved by 25.9%
+by adding the routing topology reconstruction technique. Thereason for the acceleration is that the routing topology recon-
+struction helps the convergence of the optimization iterations
+and the routing topology simpliﬁcation technique works toFig. 9. Optimization runtime scalability comparison over the increasing
+number of cells.
+remove unnecessary routing topology constraints. We further
+illustrate the runtime trend with the increasing cell numbersin Fig. 9. Compared to TSteiner
+Pt, TSteinerRecis more robust
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 10 ---
+LIU et al.: SIGN-OFF TIMING CONSIDERATIONS VIA CONCURRENT ROUTING TOPOLOGY OPTIMIZATION 1951
+TABLE III
+RUNTIME BREAKDOWN OF DIFFERENT EXPERIMENTAL FRAMEWORKS ,PURE MODERN ROUTING FLOW,THE MODERN ROUTING FLOW WITH
+TSTEINERPT[19],AND THE MODERN ROUTING FLOW WITHTSTEINERREC.THERUNTIME OF THE ROUTING TOPOLOGY OPTIMIZATION FRAMEWORK
+(OPT), G LOBAL ROUTING (GLOBAL ), D ETAILED ROUTING (DETAILED ),AND TOTAL RUNTIME (TOTAL )ARELISTED BELOW
+TABLE IV
+DETAILED ROUTING SOLUTION PERFORMANCE COMPARISON ,INCLUDING ROUTED WIRELENGTH (WL),THE NUMBER OF METAL VIAS(#VIAS ),
+AND THE NUMBER OF DESIGN RULE VIOLATIONS (#DRV). N OTE THAT THE WIRELENGTH METRIC ISI NμM
+in terms of running time with the increasing number of
+cells.
+E. Routing Solution Quality
+Besides the timing performance, we also care about the
+routing solution quality on wirelength, the number of metal
+vias, and the number of design rule violations, even though
+these metrics are not directly included in our proposed routing
+topology framework. The design rule checking results are
+also reported by Cadence Innovus. As listed in Table IV, our
+proposed early stage routing topology optimization framework
+can obtain comparable routing solution quality. Further, the
+listed results demonstrate that the routing topology recon-struction and simpliﬁcation techniques can better control the
+routing quality compared to TSteiner
+Pt[19].
+F . Necessity of Routing Topology Simpliﬁcation
+As mentioned before, routing topology simpliﬁcation is
+really important to the optimization ﬂow with routing topology
+reconstruction. Note that our proposed simpliﬁcation techniqueis not used in TSteiner
+Pt[19] since it does not change
+the routing topology structure but just updates the Steinerpoint positions. As illustrated in Fig. 10, The sign-off timing
+performance is out of control by removing the simpliﬁcation
+but just keeping the routing reconstruction due to the impactof redundant Steiner points. The simpliﬁcation here is only
+called for once for the post-processing but plays a crucial role
+in controlling the overall performance.
+G. Steiner Point Adjustment
+Since the graph learning model in TSteiner
+Recis worked
+as a closed box to provide optimization guidance, we statisticthe Steiner point adjustment distance and plot the distribution
+in Fig. 11. As shown in Fig. 11, most Steiner points are moved
+within a 5-grid distance. Speciﬁcally, several designs, APU,
+chacha ,cic_decimator ,usb_cdc_core , anddes,
+have more than 50% Steiner points not moved. This may
+inspired us that recognizing the most critical 20% Steiner
+points to optimize is important for early stage optimization.
+V. C
+ONCLUSION
+This article highlights the signiﬁcant impact of rout-
+ing topology on sign-off timing performance. We introduce
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 11 ---
+1952 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 44, NO. 5, MAY 2025
+(a) (b) (c)
+Fig. 10. Ablation study to show the necessity of routing topology simpliﬁcation. Three comparisons on the averaged wns, tns, and the number of violate d
+timing paths are elaborated. We set the original performance without any early stage optimization as 1.0 for reference and list the sign-off timing pe rformance
+ratio. Note that “w/ Adjust” means TSteinerPtwhile “w/ Adjust+Rec+Simp” is TSteinerRec. (a) wns. (b) tns. (c) # Violated paths.
+Fig. 11. Steiner point adjustment distance distributions.
+TSteiner, a concurrent routing topology optimization frame-
+work designed to improve sign-off timing performance
+during the early physical synthesis stage. We utilize a cus-
+tomized graph learning model to bridge the gap betweenthe early physical synthesis solution and the sign-off stage.
+This model guides the concurrent adjustment of Steiner
+points using stochastic optimization. We also introducetwo connection-related techniques, routing topology recon-
+struction, and simpliﬁcation, to accelerate the convergence
+and prevent unnecessary topology constraints in subsequentstages. As shown in the comprehensive experimental results,
+adjusting Steiner points alone (TSteiner
+Pt)improves wns
+by 11.2% and tns by 7.1%, with an acceptable runtimeoverhead. Additionally, incorporating routing topology recon-
+struction and simpliﬁcation techniques (TSteiner
+Rec)can not
+only reduce TSteiner duration by 25.9% but also achievebetter-sign-off timing performance. Our ﬁndings advocate for
+considering sign-off timing performance during early stage
+routing topology generation, including adjusting Steiner points
+and edges. By adopting our concurrent routing topology
+optimization framework, designers can improve sign-off tim-ing performance and ensure effective physical synthesis. An
+advanced technology may bring new challenges to the future
+early stage timing optimization works. Further, the learning-guided optimization ﬂow can also be extended to support more
+objectives and features, e.g., skew, congestion, routing detourand the pin accessibility, since the deep learning technique is
+useful to differentiate these hard-to-formulate objectives.
+R
+EFERENCES
+[1] A. B. Kahng, “New game, new goal posts: A recent history of timing
+closure,” in Proc. 52nd Annu. Design Autom. Conf. , 2015, pp. 1–6.
+[2] C. Chu, E. F. Young, D. K. Tong, and S. Dechu, “Retiming with
+interconnect and gate delay,” in Proc. IEEE/ACM Int. Conf. Comput.-
+Aided Design (ICCAD) , 2003, pp. 221–226.
+[3] P. Liao, S. Liu, Z. Chen, W. Lv, Y . Lin, and B. Yu, “DREAMPlace
+4.0: Timing-driven global placement with momentum-based net weight-
+ing,” in Proc. IEEE/ACM Design, Autom. Test Europe (DATE) , 2022,
+pp. 939–944.
+[4] Z. Guo and Y . Lin, “Differentiable-timing-driven global place-
+ment,” in Proc. 59th ACM/IEEE Design Autom. Conf. (DAC) , 2022,
+pp. 1315–1320.
+[5] P. Liao, D. Guo, Z. Guo, S. Liu, Y . Lin, and B. Yu, “DREAMPlace
+4.0: Timing-driven placement with momentum-based net weightingand Lagrangian-based reﬁnement,” IEEE Trans. Comput.-Aided Design
+Integr. Circuits Syst. , vol. 42, no. 10, pp. 3374–3387, Oct. 2023.
+[6] C. J. Alpert, A. B. Kahng, C. Sze, and Q. Wang, “Timing-driven Steiner
+trees are (practically) free,” in Proc. ACM/IEEE Design Autom. Conf.
+(DAC) , 2006, pp. 389–392.
+[7] C. J. Alpert et al., “Prim-Dijkstra revisited: Achieving superior timing-
+driven routing trees,” in Proc. ACM Int. Symp. Phys. Design (ISPD) ,
+2018, pp. 10–17.
+[8] S. Held, D. Müller, D. Rotter, R. Scheifele, V . Traub, and J. Vygen,
+“Global routing with timing constraints,” IEEE Trans. Comput.-Aided
+Design Integr. Circuits Syst. , vol. 37, no. 2, pp. 406–419, Feb. 2018.
+[9] G. Chen and E. F. Young, “SALT: Provably good routing topology by a
+novel Steiner shallow-light tree algorithm,” IEEE Trans. Comput.-Aided
+Design Integr. Circuits Syst. , vol. 39, no. 6, pp. 1217–1230, Jun. 2020.
+[10] D. Wu, J. Hu, M. Zhao, and R. Mahapatra, “Timing driven track routing
+considering coupling capacitance,” in Proc. IEEE/ACM Asia South Pac.
+Design Autom. Conf. (ASPDAC) , 2005, pp. 1156–1159.
+[11] X. Gao and L. Macchiarlo, “Track routing optimizing timing and yield,”
+inProc. IEEE/ACM Asia South Pac. Design Autom. Conf. (ASPDAC) ,
+2011, pp. 627–632.
+[12] Y . Wei, Z. Li, C. Sze, S. Hu, C. J. Alpert, and S. S. Sapatnekar,
+“CATALYST: Planning layer directives for effective design closure,”
+inProc. IEEE/ACM Design, Autom. Test Europe (DATE) , 2013,
+pp. 1873–1878.
+[13] D. Liu, B. Yu, S. Chowdhury, and D. Z. Pan, “TILA-S: Timing-driven
+incremental layer assignment avoiding slew violations,” IEEE Trans.
+Comput.-Aided Design Integr. Circuits Syst. , vol. 37, no. 1, pp. 231–244,
+Jan. 2018.
+[14] E. C. Barboza, N. Shukla, Y . Chen, and J. Hu, “Machine learning-
+based pre-routing timing prediction with reduced pessimism,” in Proc.
+ACM/IEEE Design Autom. Conf. (DAC) , 2019, pp. 1–6.
+[15] H. Chang and S. S. Sapatnekar, “Statistical timing analysis con-
+sidering spatial correlations using a single PERT-like traversal,” inProc. IEEE/ACM Int. Conf. Comput.-Aided Design (ICCAD) , 2003,
+pp. 621–625.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 12 ---
+LIU et al.: SIGN-OFF TIMING CONSIDERATIONS VIA CONCURRENT ROUTING TOPOLOGY OPTIMIZATION 1953
+[16] X. He, Z. Fu, Y . Wang, C. Liu, and Y . Guo, “Accurate timing prediction
+at placement stage with look-ahead RC network,” in Proc. ACM/IEEE
+Design Autom. Conf. (DAC) , 2022, pp. 1213–1218.
+[17] Z. Guo, M. Liu, J. Gu, S. Zhang, D. Z. Pan, and Y . Lin, “A timing engine
+inspired graph neural network model for pre-routing slack prediction,”
+inProc. ACM/IEEE Design Autom. Conf. (DAC) , 2022, pp. 1207–1212.
+[18] Z. Wang, S. Liu, Y . Pu, S. Chen, T.-Y . Ho, and B. Yu, “Restructure-
+tolerant timing prediction via multimodal fusion,” in Proc. ACM/IEEE
+Design Autom. Conf. (DAC) , 2023, pp. 1–6.
+[19] S. Liu, Z. Wang, F. Liu, Y . Lin, B. Yu, and M. Wong, “Concurrent sign-
+off timing optimization via deep Steiner points reﬁnement,” in Proc.
+ACM/IEEE Design Autom. Conf. (DAC) , 2023, pp. 1–6.
+[20] M. Hanan, “On Steiner’s problem with rectilinear distance,” SIAM J.
+Appl. Math. , vol. 14, no. 2, pp. 255–265, 1966.
+[21] P.-Y . Chen et al., “A reinforcement learning agent for obstacle-avoiding
+rectilinear Steiner tree construction,” in Proc. ACM Int. Symp. Physical
+Design (ISPD) , 2022, pp. 107–115.
+[22] J. Liu, G. Chen, and E. F. Young, “REST: Constructing rectilinear Steiner
+minimum tree via reinforcement learning,” in Proc. ACM/IEEE Design
+Autom. Conf. (DAC) , 2021, pp. 1135–1140.
+[23] A. B. Kahng, R. R. Nerem, Y . Wang, and C.-Y . Yang, “NN-Steiner: A
+mixed neural-algorithmic approach for the rectilinear Steiner minimumtree problem,” in Proc. AAAI Conf. Artif. Intell. , 2024, pp. 13022–13030.
+[24] W. L. Hamilton, “Graph representation learning,” in Synthesis Lectures
+on Artiﬁcial Intelligence and Machine Learning , vol. 14, San Rafael,
+CA, USA: Morgan Claypool Publ., 2020, pp. 1–159.
+[25] Z. Wang et al., “Functionality matters in netlist representation learning,”
+inProc. ACM/IEEE Design Autom. Conf. (DAC) , 2022, pp. 61–66.
+[26] M. Wang et al., “Deep graph library: A graph-centric, highly-performant
+package for graph neural networks,” 2019, arXiv:1909.01315 .
+[27] A. Paszke et al., “Automatic differentiation in PyTorch,” in Proc. 31st
+Conf. Neural Inf. Process. Syst. , 2017, pp. 1–4.
+[28] A. B. Kahng, L. Wang, and B. Xu, “TritonRoute: The open-source
+detailed router,” IEEE Trans. Comput.-Aided Design Integr. Circuits
+Syst., vol. 40, no. 3, pp. 547–559, Mar. 2021.
+[29] C. Chu and Y .-C. Wong, “FLUTE: Fast lookup table based rectilinear
+Steiner minimal tree algorithm for VLSI design,” IEEE Trans. Comput.-
+Aided Design Integr. Circuits Syst. , vol. 27, no. 1, pp. 70–83, Jan. 2008.
+[30] M. Pan and C. Chu, “FastRoute: A step to integrate global routing
+into placement,” in Proc. IEEE/ACM Int. Conf. Comput.-Aided Design
+(ICCAD) , 2006, pp. 464–471.
+[31] J. Liu, C.-W. Pui, F. Wang, and E. F. Y . Young, “CUGR: Detailed-
+routability-driven 3-D global routing with probabilistic resource model,”
+inProc. ACM/IEEE Design Autom. Conf. , 2020, pp. 1–6.
+[32] H. Li, G. Chen, B. Jiang, J. Chen, and E. F. Young, “Dr. CU 2.0: A
+scalable detailed routing framework with correct-by-construction design
+rule satisfaction,” in Proc. IEEE/ACM Int. Conf. Comput.-Aided Design
+(ICCAD) , 2019, pp. 1–7.
+[33] “OpenCores.” 1993. [Online]. Available: https://opencores.org
+[34] “SkyWater open source PDK.” 2020. [Online]. Available: https://github.
+com/google/skywater-pdk
+Siting Liu received the B.S. degree in computer sci-
+ence and technology from the Huazhong Universityof Science and Technology, Wuhan, China, in 2020.
+She is currently pursuing the Ph.D. degree with the
+Department of Computer Science and Engineering,The Chinese University of Hong Kong, Hong Kong,in 2024.
+Her research interests include physical synthesis,
+machine learning application, and GPU accelerationin VLSI CAD algorithms.
+Dr. Liu is a recipient of the Best Paper Award
+from DATE 2022 and the Best Paper Award Nomination from DATE 2021.
+Ziyi Wang received the B.S. degree from the
+Department of Computer Science and Technology,Fudan University, Shanghai, China, in 2021. Heis currently pursuing the Ph.D. degree with the
+Department of Computer Science and Engineering,
+The Chinese University of Hong Kong, Hong Kong.
+His research interests include graph learning
+applications in electronic design automation and
+logic synthesis.
+Fangzhou Liu received the B.E. degree in electronic
+science and engineering from Nanjing University,
+Nanjing, China, in 2023. She is currently pursuingthe Ph.D. degree with The Chinese University ofHong Kong, Hong Kong, supervised by Prof. Bei
+Yu.
+Her research focuses on applying machine
+learning techniques to EDA and logic synthesis
+optimization.
+Yibo Lin (Member, IEEE) received the B.S.
+degree in microelectronics from Shanghai Jiaotong
+University, Shanghai, China, in 2013, and the Ph.D.degree in electrical and computer engineering fromThe University of Texas at Austin, Austin, TX, USA,
+in 2018, advised by Prof. David Z. Pan.
+He worked as a Postdoctoral Researcher with
+the University of Texas at Austin from 2018 to2019. He currently is an Assistant Professor with
+the School of Integrated Circuits, Peking University,
+Beijing, China. His research interests include phys-
+ical design, machine learning applications, and heterogeneous computing inVLSI CAD.
+Dr. Lin is a recipient of the Best Paper Awards at Premier EDA/CAD jour-
+nals/conferences like IEEE T
+RANSACTIONS ON COMPUTER -AIDED DESIGN
+OFINTEGRATED CIRCUITS AND SYSTEMS , DAC, DATE, and ISPD.
+Bei Yu (Senior Member, IEEE) received the
+Ph.D. degree from The University of Texas atAustin, Austin, TX, USA, in 2014.
+He is currently an Associate Professor with the
+Department of Computer Science and Engineering,The Chinese University of Hong Kong, Hong Kong.
+Prof. Yu received 11 Best Paper Awards from
+ICCAD 2024 and 2021 and 2013, IEEE TSM 2022,DATE 2022, ASPDAC 2021 and 2012, ICTAI 2019,Integration, the VLSI Journal in 2018, ISPD 2017,
+SPIE Advanced Lithography Conference 2016, six
+ICCAD/ISPD Contest Awards, IEEE CEDA Ernest S. Kuh Early CareerAward in 2021, DAC Under-40 Innovator Award in 2024, and Hong KongRGC Research Fellowship Scheme Award in 2024. He has served as a TPC
+Chair for ACM/IEEE Workshop on Machine Learning for CAD, and in many
+journal editorial boards and conference committees.
+Martin D. F. Wong (Fellow, IEEE) received the
+B.Sc. degree in mathematics from the Universityof Toronto, Toronto, ON, Canada, in 1979, and theM.S. degree in mathematics and the Ph.D. degree
+in CS from the University of Illinois at Urbana-
+Champaign (UIUC), Champaign, IL, USA, in 1981and 1987, respectively.
+He was a Bruton Centennial Professor of CS with
+The University of Texas at Austin, Austin, TX, USA,
+and the Edward C. Jordan Professor of ECE withUIUC. From August 2012 to December 2018, he
+was the Executive Associate Dean of the College of Engineering, UIUC. From
+January 2019 to August 2023, he was the Dean of Engineering and the Choh-Ming Li Professor of Computer Science and Engineering with The ChineseUniversity of Hong Kong, Hong Kong. Since August 2023, he has been with
+Hong Kong Baptist University (HKBU), Hong Kong, as the Provost and a
+Chair Professor of Computer Science. He has published around 500 papersand graduated over 50 Ph.D. students in EDA. His main research interest isin electronic design automation.
+Prof. Wong is a Fellow of ACM.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on April 24,2025 at 01:25:20 UTC from IEEE Xplore.  Restrictions apply. 

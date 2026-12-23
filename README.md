@@ -1,58 +1,22 @@
-# EDA First Exam (EFE) Problem Submission — `timing-global-routing-01`
+# EDA First Exam (EFE) Problem Submission — `timing-global-routing-01` (`v2` Offline Branch)
 
+> **Branch**: `v2` (**Strictly Offline Edition** — external internet disabled at container/network level; all 5 non-timing GR codebases & 20 reference papers pre-bundled locally)  
 > **Stage**: Physical Design — Global Routing (`Routing`)  
 > **Difficulty**: Hard (`L3` — EDA Tool Source Modification, Compilation & Multi-Objective Optimization)  
-> **Version**: `3.1.0`  
 > **Time Budget**: `6 hours` (`21,600` seconds)  
 > **Citation**: Adapted from the **ISPD 2025 Contest on Timing- and Power-Driven Global Routing** (evaluated with official `OpenROAD_ISPD25` commit `1a29dadda2c06e2cb2f5b09b8f7425778dd88b47` and official `evaluator.cpp`).
 
-## Repository Structure
+## What Changed in `v2` (Offline Edition)
 
-```text
-.
-├── README.md                       # Overview of submission package and pilot results
-├── .gitignore                      # Excludes 2.4 GB raw ISPD 2025 benchmark files and transient outputs
-├── report/                         # Experimental & pilot evaluation reports (kept outside the task package)
-│   └── codex_v4_6h_rollouts.md     # 6-hour Codex (gpt-6.2-sol) v3.1.0 rollouts report (run-01: 44.15, run-02: 3.52, mean: 23.84)
-└── timing-global-routing-01/       # Self-contained Harbor task deliverable
-    ├── task.toml                   # Harbor task metadata, hardware requirements & scoring contract
-    ├── instruction.md              # Agent-facing problem specification, hints & rules
-    ├── .dockerignore               # Excludes offline tests/, solution/, codex_harness/ from build context
-    ├── environment/
-    │   ├── Dockerfile              # Portable CUDA 11.8 + OpenROAD_ISPD25 (commit 1a29dadda) environment
-    │   ├── build_clean_local_image.sh
-    │   └── README.md
-    ├── workspace/                  # Agent workspace (mounted read-only for data/eval/refs)
-    │   ├── instruction.md
-    │   ├── README.md
-    │   ├── evaluation/             # Official evaluator.cpp, openroad_evaluation.tcl, per-case eval scripts, score_all.py, anchors.json
-    │   ├── reference_routers/      # Useful reference code: instantgr, openroad_ispd25, fastroute, cugr
-    │   └── data/
-    │       ├── NanGate45/          # NanGate45 Open Cell Library + FakeRAM45 PDK (~7.7 MB)
-    │       └── benchmarks/README.md # Placement instructions for the 6 ISPD 2025 benchmarks (~2.4 GB)
-    ├── tests/                      # Offline Harbor grading suite
-    │   ├── test.sh                 # Rebuilds & grades all 6 benchmarks, writes /logs/verifier/reward.txt
-    │   ├── score.py                # Unified 6-case scorer
-    │   └── anchors.json            # Calibrated 0-pt (InstantGR) & 100-pt (Paper-Router) anchors
-    ├── solution/                   # Offline reference solution & anchor calibration (never exposed to agents)
-    │   ├── ref_router.tar.gz       # Stripped reference timing-driven GPU router binary
-    │   ├── solve.sh                # Runs reference solution end-to-end
-    │   ├── calibration_report.md   # Offline 6-case anchor & penalty-slope (k=1.5) calibration
-    │   └── reference_notes.md
-    └── codex_harness/              # Reproducible 6-hour Codex CLI evaluation harness with layered :ro mounts
-        ├── run_codex_6h.sh
-        ├── config.toml.template
-        └── README.md
-```
+1. **Kernel + Proxy Hardware-Level Network Isolation** (`codex_harness/run_codex_v2_offline.sh` + `api_allowlist_proxy.py`):
+   - The agent container attaches **only** to a Docker `--internal` bridge network (`efe_offline_net`, zero external routing table) with `--dns 127.0.0.1`.
+   - A separate dual-homed allowlist proxy sidecar permits **only** `CONNECT api.tokenwave.us:443` for LLM API calls and returns `403 Forbidden` for all other hosts/ports.
+2. **5 Pre-Bundled Non-Timing-Driven Global Routing Reference Codebases** (`workspace/reference_routers/`):
+   - `instantgr/` (GPU 3D GR, 0-point baseline), `cugr2/` (CUGR 2.0 `EDGE` DAG-based 3D GR), `fastroute/` (OpenROAD FastRoute 4.1), `nthu_route/` (NTHU-Route history-based negotiation & layer assignment), `sproute/` (parallel negotiation-based GR), plus `openroad_ispd25/` evaluator C++ source.
+3. **20 Pre-Bundled Academic Reference Papers** (`workspace/reference_papers/`):
+   - Includes both original `.pdf` and searchable extracted `text/*.txt` (cataloged in [INDEX.md](timing-global-routing-01/workspace/reference_papers/INDEX.md)), covering modern GR (`CUGR`, `InstantGR`, `HeLEM-GR`, `FastGR`, `V-GR`, `FastRoute 4.1`, `Obstacle-Avoiding GR`, `GANGR`, `STAIRoute`), timing-driven layer assignment (`GAP-LA`, `TILA-S`), timing-driven Steiner/routing trees (`SALT`, `TSteiner`, `Cost-Distance Steiner Trees`, `Prim-Dijkstra Revisited`, `Timing-Driven Tree Surgery`), and wire timing / incremental STA (`NetTiming`, `GR-DR Timing Consistency`, `IncreGPUSTA`, `HeteroSTA`).
 
-## Benchmark Data Setup
-
-The 6 ISPD 2025 benchmark directories (`visible_ariane`, `visible_mempool_tile_wrap`, `visible_bsg_chip`, `blind_ariane`, `blind_mempool_tile_wrap`, `blind_bsg_chip`) total **~2.4 GB** (with individual `.def`/`.net` files up to 547 MiB) and are therefore excluded from Git. See [timing-global-routing-01/workspace/data/benchmarks/README.md](timing-global-routing-01/workspace/data/benchmarks/README.md) for the exact directory layout and expected filenames.
-
-## Scoring & Calibration Summary
-
-- **Hard Legality Gate**: Router crash/timeout, `evaluator` exit code != 1, `open_nets != 0`, `incompleted_nets != 0`, or OpenROAD STA failure yields strictly `0.0` for that case.
-- **Per-Case & Final Score Formula** (equal-weight mean across all 6 benchmarks):
+## Scoring & Calibration
 
 ```math
 \begin{aligned}
@@ -63,9 +27,5 @@ The 6 ISPD 2025 benchmark directories (`visible_ariane`, `visible_mempool_tile_w
 \end{aligned}
 ```
 
-- **Anchor Calibration** (see [calibration_report.md](timing-global-routing-01/solution/calibration_report.md)):
-  - **Unmodified `InstantGR` baseline**: `0.00 / 100` (`6/6` valid)
-  - **Real Human ISPD 2025 Contest Team (PKU)**: `26.9 / 100` (`blind_*` avg) / `36.6 / 100` (`visible_*` avg)
-  - **Reference Timing-Driven Router (`solution/ref_router.tar.gz`)**: `100.00 / 100` (`6/6` valid)
-- **Agent Pilot Reports** (see [report/](report/)):
-  - **v3.1.0 6-hour Codex (`gpt-6.2-sol`) rollouts**: **`run-01 = 44.15`**, **`run-02 = 3.52`**, **2-run mean = `23.84 / 100`** (`12/12` valid) — details in [report/codex_v4_6h_rollouts.md](report/codex_v4_6h_rollouts.md).
+- **Anchor Calibration**: Unmodified `InstantGR` = `0.00 / 100`; Expert Reference (`solution/ref_router.tar.gz`, verified in `solution/report.json`) = `100.00 / 100`.
+- **Benchmark Data Setup**: See [workspace/data/benchmarks/README.md](timing-global-routing-01/workspace/data/benchmarks/README.md) for placing the 6 ISPD 2025 designs (~2.4 GB, excluded from Git).

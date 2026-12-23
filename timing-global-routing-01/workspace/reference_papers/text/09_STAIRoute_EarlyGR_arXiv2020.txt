@@ -1,0 +1,1140 @@
+--- PAGE 1 ---
+arXiv:1810.10412v2  [cs.OH]  6 Apr 2020IET Research Journals
+STAIRoute: Early Global Routing using
+Monotone Staircases for Congestion
+ReductionISSN 1751-8644
+doi: 0000000000
+www.ietdl.org
+Bapi Kar1,2Susmita Sur-Kolay1Chittaranjan Mandal2
+1Indian Statistical Institute, Kolkata, India
+2Indian Institute of Technology, Kharagpur, India
+* E-mail: bapi.kar@gmail.com, ssk@isical.ac.in, chitta@ iitkgp.ac.in
+Abstract: With aggressively shrinking process nodes, physical desig n methods face severe challenges due to poor convergence
+and uncertainty in getting an optimal solution. An early det ection of potential failures is thus mandated. This has enco uraged to
+devise a feedback mechanism from a lower abstraction level o f the design ﬂow to the higher ones, such as placement driven
+synthesis, routability (timing) driven placement etc.
+Motivated by this, we propose an early global routing framew ork using pattern routing following the ﬂoorplanning stage . We assess
+feasibility of a ﬂoorplan topology of a given design by estim ating routability, routed wirelength and vias count while a ddressing the
+global congestion scenario across the layout. Different ca pacity proﬁles for the routing regions, such as uniform or no n-uniform
+different cases of metal pitch variation across the metals l ayers ensures adaptability to technology scaling. The prop osed algorithm
+STAIRoute takes O(n2kt)time for a given design with nblocks and knets having at most tterminals. Experimental results on a set
+of ﬂoorplanning benchmark circuits show 100% routing completion, with no over-congestion in the routing regions reported. The
+wirelength for the t-terminal ( t≥2) nets is comparable with the Steiner length computed by FLU TE. An estimation on the number
+of vias for different capacity proﬁles is also presented, al ong with congestion and runtime results.
+Keywords: Early global routing, Routing region deﬁnition, Floorplan bipartitioning, Monotone staircase pattern, Congestion
+1 Introduction
+In IC design ﬂow, global routing (GR) is indispensable, particularly
+as an aide to detailed routing (DR) of the wires through differ-
+ent metal layers. Shrinking feature dimensions with techno logical
+advances in IC fabrication process pose more challenges on t he
+physical design phase. There has been a tremendous increase in rout-
+ing constraints arising from not only stringent layout desi gn rules
+but also process variations and sub-wavelength effects of o ptical
+lithography. Successful routing completion of the nets wit hout too
+many iterations or sacriﬁce in the performance of the design s is thus
+mandated.
+Layout
+(a)Layout
+(b)Placement
+Y N
+N Y
+Too many
+Iterations?
+Detailed RoutingGlobal Routing
+Success?Success?Y N
+RoutingEarly
+Global RoutingFloorplanning Floorplanning
+PlacementCircuit Netlist Circuit Netlist
+Fig. 1 : Physical Design Flow: (a) Conventional, and (b) ProposedIn traditional grid graph based post-placement routing met hods,
+multi-terminal nets are decomposed into two terminal segme nts
+using Steiner tree decomposition using Rectilinear minimum span-
+ning tree (RMST) [1], or Rectilinear Steiner minimal tree (RSMT)
+[2] topology as an initial solution with minimum length. Sub se-
+quently, congestion driven routing for each two terminal ne t segment
+is adopted through the routing regions. The congestion mode ls in
+those methods have been formulated based on the capacity of t he
+grids and the routing demands through them, along with a pena lty
+function. For any unsuccessful routing due to over congesti on (≥
+100%), Rip-up and Re-reroute (RRR) techniques using maze routing
+[3, 4] have been applied for possible routing completion whi le com-
+promising in routed wirelength due to detour. The major chal lenge
+in the event of unsuccessful routing is to get back to placeme nt stage
+in order to generate a new placement solution, but with no gua ran-
+tee for successful routing completion (vide Figure 1 (a)). T his may
+lead to several iterations until the goal is achieved and thu s prove to
+be very costly if the entire design implementation is not com pleted
+within a stipulated time frame. In other words, this may have severe
+impact on time-to-market of the intended design.
+The possibility of recurring iterations at the placement st age (vide
+Figure 1 (a)) due to failure at global routing stage may howev er be
+avoided if we can predict the feasibility of global routing a s early
+as at the ﬂoorplanning stage, as depicted in Figure 1 (b). Thi s com-
+prises of the identiﬁcation of monotone staircase regions a s routing
+resources while estimating their capacity and formulating the con-
+gestion model. These types of routing resources are known to have
+advantages of acyclic routing order for successful routing comple-
+tion [5, 6] and avoidance of switch box routing [4]. They also allow
+easy channel resizability [6] to mitigate heavy congestion ( ≥100%).
+Pattern routing such as single bend (L shaped) [7], two bend ( Z
+shaped) [2, 7], or even with more bends such as monotone stair case
+patterns [8–10] in global routing has increased signiﬁcant ly in order
+to ﬁnd a suitable routing path for a given net. In the recent pa st, single
+bend (L shaped) [7], two bend (Z shaped) [2, 7], or even with mo re
+IET Research Journals, pp. 1–12
+c/circlecopyrtThe Institution of Engineering and Technology 2015 1
+
+--- PAGE 2 ---
+bends such as monotone staircase patterns [8, 9] has gained s ignif-
+icant importance in grid-based global routing. With the inc reasing
+number of bends, these patterns yield more ﬂexibility in ord er to
+ﬁnd a possible routing path, but at the cost of more vias, if fe asible.
+It was also shown that pattern based routing [7] is much faste r than
+maze routing, while monotone staircase pattern routing [8] has the
+same time complexity as with Z shaped patterns. A thoughtful trade
+off between routability (also wirelength) and the number of vias has
+to be made while keeping in mind that the routing resources ar e not
+over congested. Recent work on monotone staircase bipartit ioning
+method [11] attempted to address the minimization of the num ber
+of vias along a monotone staircase routing path by minimizin g the
+number of bends in it [8]. Additionally, the pattern based ro uting are
+shown to help in cross talk minimization [7].
+1.1 Outline of this work
+In this paper, we present a new paradign in routability asses sment
+following the ﬂoorplanning stage. The proposed routing mod el uses
+monotone staircase regions identiﬁed in a given ﬂoorplan fo r assess-
+ing routing completion without allowing any over-congesti on in any
+of these routing regions. It is important to note that this ro uting
+model is different than the grid graph based model used in the
+post-placement global routers [1, 2, 7–9, 12–14]. The outli ne of
+the proposed early global routing method, we call it STAIRou te,
+presented in Figure 2 as follows:
+1.Identiﬁcation of routing regions in a given ﬂoorplan by using a
+monotone staircase bipartitioning algorithm such as [11, 1 5];
+2.Graph theoretic formulation based on these regions is used to
+determine a feasible routing paths for the given nets; uses c ongestion
+aware layer-assignment approach.
+3.Routing order of the nets based on half perimeter wire length
+(HPWL) and the number of terminals (Netdegree);
+4.Multi-terminal net decomposition to identify a set of two-
+terminal net segments using minimum spanning tree algorith m;
+obtained a new Steiner tree topology;
+5.Routing through a number of metal layers using a shortest path
+algorithm to ﬁnd an acceptable routing path;
+6.Ensuring congestion in the routing regions is restricted to 100%
+across the metal layers;
+7.Supporting both unreserved and reserved layer based routing;
+provides an estimation on the number of vias for possible lay er
+change along the routing paths.
+This paper is organized as follows: Section 2 revisits the pr e-
+liminaries of monotone staircase bipartitioning method fo llowed by
+Section 3 that includes related topics and the proposed glob al routing
+method using monotone staircases as the routing resources. Results
+are presented in Sections 4, and the concluding remarks in 5.
+2 Preliminaries on Monotone Staircase Regions
+In this section, we review the monotone staircase regions in a
+given ﬂoorplan and the ﬂoorplan birpartitioning framework to obtain
+them. Methods for top-down hierarchical monotone staircas e bipar-
+titioning of ﬂoorplans, both in Area-balanced andNumber-balanced
+bipartition appear in [11, 15–18]. Area-balanced bipartition is
+employed when the area of the blocks in a given ﬂoorplan have
+signiﬁcant variance whereas Number-balanced bipartition is appli-
+cable for negligible variance in the area of the blocks. In [1 7, 18],
+the balanced bipartitioner used iterative max-ﬂow based [1 9] min-
+cut algorithm and thereby incurred higher time complexity a t each
+level of the hierarchy. In [16], emphasis has been given mere ly to
+the hierarchical number balanced monotone staircase bipar titioning
+using depth-ﬁrst traversal method in linear time at a given l evel of
+the hierarchy.
+Recently, a faster yet more accurate top-down hierarchical mono-
+tone staircase bipartition [15] has been proposed to genera te mono-
+tone staircase cuts, abbreviated as ms-cut as we subsequently referY
+Shortest Path based routingNIdentify Routing Segments
+for each net
+Construct Routing Graph
+#terminals = 2?
+DecompositionMulti−terminal NetNet OrderingInput Floorplan
+Monotone Staircase CutsFloorplan Bipartitioning with
+Fig. 2 : Outline of the proposed early global routing framework
+A BC
+DE F
+GH JA BC
+DE F
+GH JCI CD
+CI
+A
+CSource
+SinkG H
+JEDB
+FCD   
+SourceSinkA
+B
+C
+FED
+J HG
+(a) (b)
+Fig. 3 : A ﬂoorplan with staircase regions and the corresponding ms -
+cuts in its block adjacency graph (BAG): (a) monotone increa sing
+staircase (MIS), (b) monotone decreasing staircase (MDS) [ 15]
+to it. This algorithm takes O(nklogn)time and also ensures ms-
+cuts of increasing (decreasing) orientation at alternate l evels of the
+hierarchy (vide Figure 4 (a) and (b)), namely MSC tree .
+In order to identify monotone increasing (decreasing) stai rcase
+regions ( CI(CD) as depicted in Figure 3 (a) ((b)), abbreviated as MIS
+(MDS) , for a given a planar embedding of a ﬂoorplan topology with
+nblocks, an unweighted directed graph [15, 17], called block adja-
+cency graph (BAG) G(Vb,Eb)is formulated. The graph is deﬁned as
+follows: Vb={bi|∀blocks biin the ﬂoorplan }andEb={<bi,bj>|
+block biis either on the left of or above (below) its adjacent block
+bj}. Note that |Vb|=nand|Eb|= 3(n−1)(vide Lemma 2).
+IET Research Journals, pp. 1–12
+2 c/circlecopyrtThe Institution of Engineering and Technology 2015
+
+--- PAGE 3 ---
+Lemma 1. Given a ﬂoorplan with n blocks, its MSC tree (Vm,Em)
+corresponding to the set C of monotone staircase regions has n−1
+ms-cuts (internal nodes).
+Proof: In a full binary tree, an internal node has two children (out
+degree = 2) whereas an external (leaf) node has no children (o ut
+degree = 0). In our case, the internal nodes correspond to the ms-
+cuts in the MSC tree, and the external nodes are the blocks in t he
+given ﬂoorplan.
+Hence ∑iOutDeg( vi) =|Em|=|Vm|−1, where Tm=G(Vm,Em)is the
+resulting MSC tree as shown in Figure 4(b).
+⇒2∗|C|+ 0∗n= (|C|+n) -1; where |C|andnare the number of
+ms-cuts and blocks respectively.
+⇒ |C|=n−1.
+/square
+3 This Work
+The contribution in this paper is to propose a new routing mod el
+based on the ﬂoorplan bipartitioning results for a given des ign. Then
+we showcase how this routing model is used to estimate severa l
+routability metrices such as routing completion, routed wi relength,
+via count and the global congestion scenario, for a given num ber of
+metal layers. Following sections discuss about this work in detail.
+3.1 Routing Region Deﬁnition
+Using the recent hierarchical monotone staircase bipartit ion frame-
+work [15], we obtain a set of MIS (MDS) regions C= {Ci} at
+alternate levels of the hierarchy in MSC tree. For the rest of the
+paper, we refer region andsegment to monotone staircase region and
+its rectilinear segment respectively. These regions are us ed as the
+routing resources for the proposed early global routing fra mework.
+Each region consists of one or more rectilinear segments, bo unded
+by a distinct pair of blocks. For each segment in a region, the number
+of nets to be routed through it is estimated from the number of cut
+nets in the respective ms-cut node in the MSC tree. This is den oted
+asreference capacity r kfor the kth segment. At any point during
+routing, its capacity usage u k(also known as routing demand in the
+existing literature), gives the region utilization.
+As in Figure 3 (a), the highlighted ms-cut CIon BAG contains
+seven cut edges { GH,DH,EH,EJ,EF,BFandBC} corresponds
+to an MIS region CIhaving seven segments. Additionally, it has two
+more horizontal segments: one for the bottom side of the bloc kG
+at the bottom-left corner with the boundary of the ﬂoorplan w hile
+the other is on the top side of the block Cat the top-right corner
+of the ﬂoorplan. Likewise, an MDS region CDhaving six segments
+is illustrated in Figure 3 (b). Overall, a ﬂooplan along with a set
+of MIS/MDS regions C0toC7is shown in Figure 4 (a). Regions
+with one segment having either vertical or horizontal orien tation are
+termed as degenerated staircase regions, C7being such an example
+of such a degenerated region.
+However, there exist a few more isolated segments along the
+boundary of the ﬂoorplan that are not identiﬁed as part of the MSC
+tree generation, and can be termed as non-MS regions . In Figure 4(a),
+Cn1toCn4are the examples of few such regions. Their routing capac-
+ityrkis computed based on the number terminals on it, and those
+with nonzero rkcontribute to routing as valid routing resources.
+3.2 Routing Model: the Junction Graph (JG)
+Now, we present our routing model using a set of monotone stai rcase
+regions and their intersection points, called T-junctions (vide Figure
+4 (c)). It is evident that there exists a segment between each pair of
+adjacent T-junctions, henceforth referred as junctions .
+Lemma 2. Given a ﬂoorplan with n blocks, the number of T
+junctions in it is 2n−2.Proof: Every internal face in BAG corresponds to a T-junction, and
+is bounded by 3 edges. Thus we have 3 (f−1)= 2mexcluding the
+exterior face, where fandmbeing the number of faces and edges in
+BAG respectively. Using Euler formula ofn−m+f=2 for planar
+graphs, and replacing fby 2m/3+1, we get m=3(n−1).
+Hence, the number of T-junctions in the ﬂoorplan = f−1 = 2 m/3 =
+2n−2. /square
+Using the notion of T-junctions, we construct a weighted und i-
+rected graph (vide Figure 4(d)), called junction graph ,Gj= (Vj,Ej),
+where Vj={Jp}corresponds to a set of junctions, and Ej= {{Jp,Jq}
+|as a pair of adjacent junctions {Jp,Jq}with a segment skof a region
+Cm∈Cbetween them}. As depicted in Figure 4 (c), all the junctions ,
+except those near the corners of the ﬂoorplan with degree two , have
+degree of three in Gj, i.e., have edges with three adjacent junctions.
+Using Lemma 2, it can be shown that |Ej|= 3n−7.
+The weight of each edge epq∈Ejis computed as:
+wt(epq)=length(sk)/(1−pk) (1)
+where pk, the normalized usage through the segment sk, is deﬁned
+as:
+pk=uk/rk (2)
+And, we deﬁne (1−pk)as the usage penalty on the edge weight for
+routing a net through the corresponding segment sk. In Figure 5, we
+illustrate the variation of edge weight with respect to the normalized
+usage p k.
+In the proposed routing framework, congestion is avoided in
+all the segments by restricting pkto be no more than 1 .0. This
+is achieved by setting the edge weight to Inﬁnity whenever pk=
+1.0. The corresponding edge is virtually removed from Ej. This
+ensures that the case of pk>1.0 does not occur. In Figure 5,
+we mark the regions pk≤1.0 and pk>1.0 as Under-Congestion
+andOver-Congestion regions respectively. Therefore, we restrict to
+Under-Congestion while formulating the global routing graph such
+that there is no congestion in any of the routing resources. H owever,
+it may be noted that routing may fail for some of the nets due to
+insufﬁcient capacity of some of the routing resources for a s peciﬁed
+number of metal layers.
+Lemma 3. The construction of the junction graph takes O (n)time.
+Proof: By Lemma 2, we know that there are O(n)edges in the BAG,
+where each edge corresponds to a segment. Therefore, for eac h seg-
+ment skhaving a pair of junctions { Jp,Jq} as its endpoints, an edge
+is inserted in the Gj. Hence, the construction of the junction graph
+Gjtakes O(n)time. /square
+3.2.1 Routing Model: the Global Staircase Routing Graph
+(GSRG): In this section, we present our proposed global routing
+framework by extending the junction graph Gjfor each net.
+LetNbe a set of nets for a given ﬂoorplan. For each t-terminal
+(t≥2) net ni∈N, we use Gjas the backbone to derive the corre-
+sponding Global Staircase Routing Graph (GSRG) as depicted in
+Figure 6 (a) and 6 (b). The GSRG is deﬁned as Gir= (Vir,Eir), where
+Vir=Vj/uniontext{tl|tl∈ni}, and Eir=Ej/uniontextElp. Each pin-junction edge
+elp∈Elpis deﬁned as elp= {tl,Jp}| ∀tl∈niand∃Jp∈J, the pin tl
+resides on a segment skassociated with the junction Jp}. As before,
+we calculate the weight of a pin-junction edge elpas:
+wt(elp)=distance(tl,Jp)/(1−pk). (3)
+and deﬁne (1−pk)as the usage penalty on the edge weight for
+routing a net through the corresponding segment sk.
+Lemma 4. For a t-terminal net, the construction of its GSRG takes
+O(t)time.
+Proof: As deﬁned, the GSRG Gir= (Vir,Eir) for a given net niwith t
+terminals is obtained by augmenting the junction graph Gj= (Vj,Ej).
+IET Research Journals, pp. 1–12
+c/circlecopyrtThe Institution of Engineering and Technology 2015 3
+
+--- PAGE 4 ---
+C1C4
+C7C0
+Cn1Cn2
+Cn4
+C2C6
+Cn3 C5 C0C3
+Cn1C1Cn2C4 C0
+C6
+Cn4C7
+C2
+Cn3C5 C0C3C0
+C1 C2
+C6C5C3
+C7
+1J 5J
+0J4J
+3J10J9J6J11J
+15J
+14J12J
+8J 2J13J 7J
+1J
+0J5J
+4J
+3J
+2J6J7J
+8J10J9J11J
+12J13J
+14J15JC4
+C2_s0
+C5_s1
+C5_s0C0_s1C0_s3C0_s2C1_s0
+C0_s4C0_s5C0_s6C0_s7
+C6_s0
+_sCn4 0_sCn1 0
+C3_s1C7_s0C4_s0C4_s1C4_s2
+C1_s1(a) (b)
+(d) (c)A BC
+DE F
+GH JMIS
+HMISMDS
+BJ C F G D A
+E
+Fig. 4 : A ﬂoorplan along with: (a) its hierarchy of monotone stairc ase regions, (b) the corresponding MSC tree, (c) T-junction s at which
+staircases intersect, and (d) the corresponding junction g raph
+/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0
+/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1
+pk1.00.01.0
+Under−Congestion Over−Congestion
+− Infinity+ Infinity
+Edge Weight
+Fig. 5 : Edge weight ( wt(epq)) vs. normalized usage ( pk)
+In other words, Vjis extended by tterminals connected to niin order
+to obtain Vir. It is also to be noted that each terminal resides on a seg-
+ment sk, having a pair of junctions ( Jp,Jq) on either ends. Therefore,
+each terminal (pin) contributes 2 pin-junction edges and th us total 2 tedges to Girfor all tterminals. Hence, the construction of Girtakes
+O(t)time for each net. /square
+After routing a net nisuccessfully, we update ukfor all such seg-
+ments skthrough which niis routed. Subsequently, the weights of
+the edges in Gjare updated before we route the subsequent net ni+1.
+When congestion is about to occur in a given segment ( pk=1),
+the weight of the corresponding edge in Girbecomes Inﬁnity . No
+routing is possible through such segments and the relevant e dges
+virtually disappear making Girmore sparse after each iteration of
+routing. To summarize, the normalized usage p kin this framework
+is constrained to a maximum of 100%, thus restricting the num ber
+of routed nets ( uk) through a given segment to be no more than its
+capacity ( rk).
+In order to extend this model for M(≥1)metal layers, we keep
+a parameter called currLayer(s k)associated with each segment sk,
+initialized to 1 and can go up to a maximum of Mmetal layers.
+When congestion is about to occur in sk(pk=1), we increment
+currLayer(s k)to the subsequent metal layer. Here the subsequent
+metal layer has different implication in (un)reserved layer model ; the
+subsequent layer can either be one layer above currLayer(s k)or the
+next permitted layer based on the particular (horizontal/v ertical) ori-
+entation of skin the corresponding reserved layer model. This means
+that the resource skhas exhausted its entire capacity (i.e. uK=rk) for
+the current metal layer and is now ready for routing the nets t hrough
+IET Research Journals, pp. 1–12
+4 c/circlecopyrtThe Institution of Engineering and Technology 2015
+
+--- PAGE 5 ---
+tatb
+thA B
+E
+GH JC
+DF
+tgtcA BC
+E
+HGD
+JF
+tatb
+thtc
+tg
+tatb
+thA BC
+E
+HGJF
+D
+tgtc
+A B
+E
+H
+GC
+D
+JFthtb
+tatc
+tg
+(b) (a)Routing of the net Floorplan with pin locations GSRGShortest path on GSRG
+Fig. 6 : Steps for constructing the Global staircase routing graph (GSRG) from the Junction graph for (a) a 3-terminal net ni={ta,tb,th}, and
+(b) a 2-terminal net nj={tc,tg}, along with corresponding routed paths in GSRG and ﬁnally ro uted nets in the ﬂoorplan topology
+it for the next metal layer restricted by M. In this regard, the varia-
+tion of rkacross the metal layers (up to M) plays a signiﬁcant role
+and thus directly impacts the routing completion of all the n ets.In Figure 7 (a), we study different scenario of uniform as wel l as
+varying capacity proﬁle for all the routing resources skacross the
+metal layers. In case of Uniform proﬁle, rkcarries the same value
+IET Research Journals, pp. 1–12
+c/circlecopyrtThe Institution of Engineering and Technology 2015 5
+
+--- PAGE 6 ---
+1.0
+4 8 6 2 0Normalized Capacity
+No of Metal Layers1/2
+1/4
+1/41/2
+1/8Ladder
+1/8HyperbolicConstant
+(a)
+(b)
+Fig. 7 : (a) Normalized Capacity proﬁle of a routing resource ( sk)
+vs number of metal layers ( M), and (b) Metal layer variation across
+process nodes [20]
+across the metal layers. We consider two different varying c apacity
+proﬁles, one is Hyperbolic (1/M) type pattern, while the other being
+aLadder type pattern. In case of the former, rkis more aggressively
+scaled across the metal layers, the latter is a more realisti c scenario
+that captures the latest trend of the metal pitch/width vari ation across
+the metal layers in the recent nanometer technologies (vide Figure 7
+(b) [20]).
+3.3 Multi-terminal Nets and Their Two-terminal
+Decomposition
+In a global routing framework, routing a t(>2)-terminal net is cru-
+cial and obtaining an efﬁcient solution for minimal length i s a hard
+problem. Several works have been done so far to obtain the bes t
+possible t−1 net segments for a t-terminal net such as Rectilinear
+Steiner Minimal Tree (RSMT) topology proposed in FLUTE [21]
+based on a well deﬁned grid structure known as Hanan grid [4, 22].
+Since the proposed work is based on a gridless framework and t he
+routing regions are aligned with the MIS/MDS regions, we can not
+adopt any grid-based RSMT framework such as FLUTE [21].
+Therefore, we propose a new method for multi-terminal net
+decomposition suitable for the proposed global routing fra mework.
+We construct a complete undirected graph for a given t-terminal
+(t>2) net ni∈N,Gic= (Vic,Eic) such that Vic= {tk},∀tk∈niand
+Eic= {{tj,tk}|∀tj,tk∈niandtj/ne}ationslash=tk}. The weight of each edge ejk=
+{tj,tk}∈Eicis computed as half the perimeter length (HPWL) of the
+bounding box for each terminal pair ( ti,tj) (vide Figure 8 (a)). It is
+evident that |Vic|=O(t)and|Eic|=O(t2). By employing O(n2)Prim’s
+Minimum Spanning Tree (MST) algorithm [23], we obtain a mini-
+mum spanning tree (MST) TiforGichaving t−1 edges, i.e., t−1
+valid 2-terminal pairs. For each edge ejk= {tj,tk}∈Ti, we perform
+2-terminal net routing by applying Dijkstra’s single sourc e shortest
+path algorithm [23]. Once we obtain the routing for all such t ermi-
+nal pairs, we obtain the Steiner points by identifying the common
+routing segments as illustrated by an example in Figure 8.tc
+tbta
+tc
+tbtatc
+tbta
+HPWL(BC)HPWL(AB)HPWL(AC)ta
+tbtcHPWL(AB)Area overlap
+ta
+tbtcta
+tbtc
+ta
+tbtccommon segment
+ta
+tbtcSteiner pointta
+tbtcSteiner pointta
+tbtccommon segment
+(ii)(i)
+(b)(a)
+Fig. 8 : Multi-terminal net decomposition and Staircase Minimal
+Steiner Tree
+We consider an example of a 3-terminal net n1with terminals
+{ta,tb,tc}to illustrate the proposed 2-terminal net decomposition
+as shown in Figure 8. In this case, Gc1, a 3-clique, has 3 vertices
+{ta,tb,tc}, and 3 edges, namely {ta,tb},{tb,tc}and{ta,tc}, along
+with their corresponding edge weights (vide Figure 8 (a)). A s shown
+in Figures 8 (b)-(i) and (b)-(ii), only one of the instances o f minimum
+spanning tree Tc1is greedily obtained by the said MST algorithm as
+the ﬁnal solution.
+Depending on a speciﬁc Tc1thus obtained, the proposed 2-
+terminal net segment routing, presented in the next section , for each
+valid terminal pair is applied. Once the routing for all the d esignated
+terminal pairs are obtained, we identify the Steiner points similar
+to the state-of-the-art grid-based multi-terminal net dec omposition
+IET Research Journals, pp. 1–12
+6 c/circlecopyrtThe Institution of Engineering and Technology 2015
+
+--- PAGE 7 ---
+methods (FLUTE [21]), as illustrated in Figure 8 (b). The mai n dif-
+ference is that this work is based on a gridless framework usi ng
+monotone staircase regions as the routing resources. This t opology
+may be termed as Staircase Minimal Steiner Tree (SMST).
+3.4 STAIRoute: the proposed algorithm
+We present the proposed global routing algorithm STAIRoute using
+monotone staircase regions in Algorithm 1. This algorithm t akes two
+inputs, namely a ordered set of nets Nand the junction graph Gjas
+deﬁned in Section 3.2. For each net ni∈N, the GSRG Giris con-
+structed and a routing path for the net niis obtained by applying a
+shortest path algorithm on Gir. We have implemented O(n2)Dijk-
+stra’s shortest path algorithm [23], namely DijkstraSSP() , presented
+in Algorithm 1.
+For each 2-terminal net (segment), we consider two cases of i den-
+tifying the source vertex between a pair of terminals before we apply
+the shortest path algorithm as:
+1. the minimum xcoordinate (or the minimum ycoordinate in case
+both the terminals have the same xcoordinate)
+2. the maximum xcoordinate (or the maximum ycoordinate in case
+both have the same xcoordinate)
+and the procedure IdentifySource() in Algorithm 1 is used for that
+purpose.
+We term them as Forward (FWD) and Backward (BACK) search
+respectively. In Figure 9 (a) and (b), we illustrate the resp ective cases
+for a 2-terminal net { tg,tc} and show that both search procedures
+can potentially give different routing paths. One may have a poten-
+tially better solution than the other in terms of routabilit y, congestion
+scenario along with wirelength, and ﬁnally via count. The va ria-
+tion in wirelength due to FWD (BACK) search arises when certa in
+resource(s) along the respective paths are fully utilized i n a given
+metal layer; with the possibility of switching to the next av ailable
+metal layer if permitted, leads to increase in the via count. Otherwise,
+the routing path is detoured beyond the bound box of the termi -
+nals, leading to increase in length. As long as the alternati ves paths
+remain conﬁned within the bounding box of the terminals, the re is
+no variation among the respective wirelengths.
+In the unreserved layer model, routing a net may incur a num-
+ber of vias due to change in metal layer used to route through a set
+of routing resources. It does not depend on their vertical/h orizontal
+orientation. For reserved layer model, each direction (ver tical or
+horizontal) supports only a set of designated routing layer s, e.g.,
+horizontal layers are routed through odd numbered layers on ly. The
+number of vias along a routing path depends on the number of be nds
+in it, i.e., the alternating (horizontal/vertical) orient ation of the con-
+tiguous routing resources, for a minimum change of one metal layer
+among the resources along that path [1, 11]. Congestion in th ese
+regions may also contribute to the number of vias along a rout ing
+path, in both the cases. From the example shown in Figure 10 (a )
+and (b), we notice that the routing path for a given net ( tg,tc) needs
+3 and 5 vias for FWD and BACK searches respectively. Therefor e,
+depending on the netlist and the ﬂoorplan topology of a given cir-
+cuit, one method may dominate over the other. This method can be
+extended to t(>2)-terminal nets, since we decompose those nets
+using the method stated earlier into 2-terminal net segment s. A better
+routing path for each of the resulting net segments can be obt ained
+while employing either of the search procedures at a time.
+Before the routing procedure starts, it is very important th at the
+all nets ( ni∈N) are ordered based on their half perimeter wire
+length (HPWL), and the number of terminals in each net, i.e., ( Net-
+degree ). The net ordering (priority) is determined based on the
+non-decreasing order of HPWL ﬁrst and then Netdegree. A net
+with smaller HPWL and then Netdegree, has the precedence ove r
+other nets. The aim is to ensure that the shorter (local) nets are
+routed before the longer ones so as to avoid congestion in the rout-
+ing resources as well as have a uniform routing distribution across
+the layout of the design without incurring too much detours. Here
+detoures imply that the routing is done along a non-monotone pathAlgorithm 1 STAIRoute
+Inputs: Gj(Vj,Ej), Ordered nets N
+Outputs: Global routing for each t-terminal ( t≥2) nets ( ni∈N)
+with 100% routability and usage ≤100%
+for all sorted nets ni∈Ndo
+Gir= ConstructGSRG( Gj,ni)
+ifNetdegree( ni) == 2 then
+/*Netdegree( ni) = Number of terminals in ni*/
+Source = IdentifySource( ni.terminals) /*for Forward or
+Backward search (vide Fig. 9)*/
+Path(Source,Sink) = DijkstraSSP( Gir,Source)
+ifThere exists a routing path from Source to Sink then
+niis routed.
+Update ukfor the respective segments.
+WireLength( ni)
+ViaCount( ni)
+else
+Routing niis a failure and continue for ni+1
+end if
+else
+Gic= ConstructNodeClique( ni.terminals)
+Ti= ObtainMST( Gic) /*described in Section 3.3*/
+for all edges(tj,tk)∈Tido
+Source = IdentifySource( tj,tk) /*for Forward or Backward
+search (vide Fig. 9)*/
+Path(Source,Sink) = DijkstraSSP( Gir,Source)
+ifThere exists a routing path from Source to Sink then
+2-terminal net segment is routed; calculate the segment
+length.
+update the ukfor the respective segments.
+else
+Routing niis a failure and continue for ni+1
+end if
+end for
+Identify the Steiner Point(s) /*vide Fig. 8*/
+WireLength( ni)
+ViaCount( ni)
+end if
+end for
+such as U-shaped paths. We illustrate the working of this alg orithm
+fort(≥2)-terminal nets in Figure 6.
+Theorem 1. Given a ﬂoorplan having n blocks and k nets having
+at most t-terminals (t ≥2), the algorithm STAIRoute takes O (n2kt)
+time.
+Proof: From Lemma 4, we say that GSRG construction takes O(t)
+time. For each 2-terminal net routing, ﬁnding the Source ver tex takes
+O(n)and our implementation of Dijkstra’s single source shortes t
+path algorithm (DijkstraSSP) takes O(n2).
+Again, for t-terminal ( t>2) nets, computing Gictakes O(t2)and
+our implementation of Prim’s algorithm takes O(t2). For each ter-
+minal pair ( ti,tj), we obtain the shortest path using DijkstraSSP in
+O(n2)time. Thus, for each t(≥2)terminal net, the time complexity
+isO(t+t2+n2t), i.e., O(n2t), since a given net may be connected
+to all nblocks resulting in t=nin the worst case. Therefore, the
+overall worst case time complexity for all knets is O(n2kt)./square
+4 Experimental Results
+We have implemented the proposed algorithm STAIRoute in C pro-
+gramming language and run on a 64bit Linux platform powered b y
+Intel Core2 Duo (1.86GHz) and 2GB RAM. We used source code for
+top-down hierarchical monotone staircase bipartitioning algorithm
+implemented by [15] to obtain the BAG and MSC tree data struc-
+ture. We used MCNC/GSRC hard ﬂoorplanning benchmark circui ts
+IET Research Journals, pp. 1–12
+c/circlecopyrtThe Institution of Engineering and Technology 2015 7
+
+--- PAGE 8 ---
+tgtc
+0(10) 3(10)4(10)
+8(10)2(10)0(10)2(10)0(10)
+5(10)6(10)1(10)
+1(10)3(10)
+tgtc
+0(10) 3(10)4(10)
+6(10)2(10)0(10)2(10)0(10)
+5(10)8(10)1(10)
+1(10)3(10)
+tgtc
+A B C
+DE F
+H J
+G tgtc
+A B C
+DE F
+H J
+Gtc
+tg0(10) 3(10)2(10)3(10)
+8(10)2(10)0(10)1(10)0(10)
+4(10)5(10)0(10)
+0(10)X Y(Sink)
+(Source)tgtc
+0(10) 3(10)2(10)3(10)
+5(10)2(10)0(10)1(10)0(10)
+4(10)8(10)0(10)
+0(10)X Y(Source)
+(Sink)
+(a) (b)
+Fig. 9 : Exploring a routing path based on: (a) Forward Search, and ( b) Backward Search
+as given in Table 1. In order to test our algorithm, four diffe rent
+instances for each of the benchmarks were generated with a ra ndom
+seed using Parquet [24, 25] tool. For a given circuit, the best case
+(BC) and the worst case (WC) instances among a set of ﬂoorplan
+topologies are solely designated in the context of total half perime-
+ter wire length (HPWL) of all the nets, as the ones with the smallest
+and the largest HPWL respectively.
+To the best of our knowledge, there exists no such early routa bility
+estimator at the ﬂoorplanning stage. Therefore, we believe that it isunfair to have a direct comparison of our early global routin g results
+on a given ﬂoorplan with the existing post-placement global routing
+results specially by those using pattern routing such as [7– 9], as they
+are in the different scopes of the ﬂow. Therefore, we are rest ricted to
+compare our results with the state-of-the-art Steiner tree base routing
+topology estimator tool FLUTE [21].
+We present our experiments by running the proposed global ro ut-
+ing method using HV reserved layer model restricted up to eig ht
+metals layers. We consider BC and WC ﬂoorplan topologies for each
+IET Research Journals, pp. 1–12
+8 c/circlecopyrtThe Institution of Engineering and Technology 2015
+
+--- PAGE 9 ---
+tgtc
+tgtc
+(b) (a)A B C
+F
+J HE
+D
+G
+(Source)(Sink)
+A B
+F
+J HE
+D
+GC(Source)
+(Sink)
+Fig. 10 : Impact of search direction on via count along a routing path : (a) Forward Search with 3 vias, and (b) Backward Search with 5 vias
+Table 1 Floorplanning Benchmarks: MCNC and GSRC Circuits
+Suite Circuit #Blocks #Nets Avg. Net-deg
+MCNC apte 9 44 3.500
+hp 11 44 3.545
+xerox 10 183 2.508
+ami33 33 84 4.154
+ami49 49 377 2.337
+GSRC n10 10 54 2.129
+n30 30 147 2.102
+n50 50 320 2.112
+n100 100 576 2.135
+n200 200 1274 2.138
+n300 300 1632 2.161
+of the circuits. In these experiments, we refer to Figure 7 (a ) for 3
+different capacity scaling proﬁles, and also refer to Figur e 9 for two
+possible directions for exploring the possible routing pat hs. We iter-
+ate that all the results presented here correspond to 100% ro utability
+and restricted to Under-Congestion region of Figure 5 that ensures
+no congestion in any routing resource. Otherwise, 100% rout ability
+can not be achieved.
+Following are the conﬁgurations considered for conducting the
+experiments on the benchmark circuits given in Table 1:
+1.Forward search method with No Capacity Scaling (FCN )
+2.Forward search method with Hyperbolic Capacity Scaling
+(FCH )
+3.Forward search method with Ladder type Capacity Scaling
+(FCL )
+4.Backward search method with No Capacity Scaling (BCN )
+5.Backward search method with Hyperbolic Capacity Scaling
+(BCH )
+6.Backward search method with Ladder type Capacity Scaling
+(BCL)
+In Figure 11, we showcase the routing results for n300 for
+all six run conﬁgurations and two different ﬂoorplan instan ces,
+namely BC and WC. While studying these plots, we notice that
+the forward (backward) search with hyperbolic scaling FCH (BCH )
+gives the worst results as compared to the other two conﬁgura tions
+{FCN,FCL } ({BCN,BCL}) both in terms of routed wirelength and
+via count, both in case of BC and WC ﬂoorplans for a given circu it.
+This is due to the fact that the hyperbolic proﬁle is the most s tringent
+proﬁle among the other proﬁles as depicted in Figure 7 (a). We alsonotice similar pattern for runtime as well as presented in Fi gure 11
+(c).
+Next, we focus on the corresponding results obtained for the
+remaining conﬁgurations { FCN,FCL } ({BCN,BCL}) for both BC
+and WC ﬂoorplan topologies. Figure 11 (a) shows that FCN (BCN )
+gives better wirelength against FCL (BCL) both in BC and WC.
+Although it reﬂects a similar trend in the respective via cou nt for
+the WC topology, FCL (BCL) has better via count as compared to
+FCN (BCN ) in BC (Figure 11 (b)). We conduct another set of com-
+parison for wirelength and via count between FCN andBCN (FCL
+andBCL) for both BC and WC. Although backward search produces
+better wirelength as compared to that in forward search meth od, it
+incurs more vias to route a set of nets than its counterpart. T his
+clearly shows that an early routing solution not only depend s on
+the search direction and the capacity proﬁles, but also on di fferent
+ﬂoorplan instances of the same circuit.
+In Table 2 (3), we summarize the wirelength obtained for all t he
+circuits in all the conﬁgurations for the respective BC (WC) topolo-
+gies and compare them with the corresponding FLUTE [21] leng th.
+For a given conﬁguration, the corresponding wirelength is a ccompa-
+nied by its ratio of wirelength and FLUTE length, e.g., FCN/Fin
+the bracket below it and the best ratio(s) are highlighted. I t is evi-
+dent that from these results that, except for the circuits wi th 100 or
+more blocks, the length ratio pairs FCN/FandFCL/F(BCN/F
+andBCL/F) have little variation and also shows that BCN yields the
+best wirelength of a given circuit with respect to the corres ponding
+FLUTE length for most of the circuits. The best results among all
+the run conﬁgurations are highlighted in bold letters.
+In Table 4, we present the via count for all the run conﬁgura-
+tions for each circuit for BC (WC in brackets) instances. The results
+clearly point out the consequence of forward and backward se arch on
+via count. It is also evident that via count in case of FCH (BCH ) is
+the worst among all other two conﬁgurations, namely { FCN,FCL }
+({BCN,BCL}), as we have seen in case of wirelength. There is lit-
+tle variation in via count for relatively smaller circuits i n case of
+{FCN,FCL } ({BCN,BCL}) and becomes signiﬁcant for relatively
+larger circuits. The best via count (highlighted with bold l etters) for
+each circuit in both BC and WC (in brackets) is mostly obtaine d in
+case of { FCN,FCL }.
+In our congestion analysis, we focus on relative congestion (ration
+of routing demand uand capacity r) instead of absolute congestion
+measured by total overﬂow in any routing resource (edge in ca se of
+grid graph model). This leads us to follow the method prescri bed
+in [26] in order to analyze the global congestion scenario in a given
+ﬂoorplan instance. The authors in [26] used relative conges tion (ratio
+IET Research Journals, pp. 1–12
+c/circlecopyrtThe Institution of Engineering and Technology 2015 9
+
+--- PAGE 10 ---
+Table 2 Wirelength for different run conﬁgurations against FLUTE [ 21] length: for BC ﬂoorplan instances only
+Circuit FCN(µm) FCH (µm) FCL(µm) BCN(µm) BCH(µm) BCL(µm) FLUTE( F)
+(FCN/F) (FCH/F) (FCL/F) (BCN/F) (BCH/F) (BCL/F) (µm)
+apte 398137.031 398411.250 398137.031 396034.313 396308.563 396034.313 338628.000
+(1.1757) (1.1765) (1.1757) (1.1695 ) (1.1703) (1.1695 )
+hp 201996.672 203060.359 201996.672 211536.609 210086.344 211536.609 123716.000
+(1.6327 ) (1.6413) (1.6327 ) (1.7099) (1.6981) (1.7099)
+xerox 716916.688 717291.625 716916.688 710575.375 710575.375 710575.375 633533.000
+(1.1316) (1.1322) (1.1316) (1.1216 ) (1.1216 ) (1.1216 )
+ami33 111126.102 111563.070 111126.102 111481.008 111896.906 111481.008 92330.000
+(1.2036 ) (1.2083) (1.2036 ) (1.2074) (1.2119) (1.2074)
+ami49 1925760.875 2009223.625 1925760.875 1926176.750 2010630.125 1926176.750 1608746.000
+(1.1971 ) (1.2489) (1.1971 ) (1.1973) (1.2498) (1.1973)
+n10 19837.000 19837.000 19837.000 18497.500 18497.500 18497.500 16626.000
+(1.1931) (1.1931) (1.1931) (1.1126 ) (1.1126 ) (1.1126 )
+n30 59585.000 59585.000 59585.000 58761.500 58761.500 58761.500 49370.000
+(1.2069) (1.2069) (1.2069) (1.1902 ) (1.1902 ) (1.1902 )
+n50 151604.000 152119.000 151851.000 150741.000 151256.000 150988.000 125018.000
+(1.2127) (1.2168) (1.2146) (1.2058 ) (1.2099) (1.2077)
+n100 251455.500 252647.500 251476.500 250771.000 251917.000 250792.000 212112.000
+(1.1855) (1.1911) (1.1856) (1.1823 ) (1.1877) (1.1824)
+n200 429854.500 430043.500 429923.500 428987.000 429128.000 429056.000 381021.000
+(1.1282) (1.1287) (1.1283) (1.1259 ) (1.1263) (1.1261)
+n300 792135.000 792323.000 792229.000 791707.500 791895.500 791801.500 699006.000
+(1.1332) (1.1335) (1.1334) (1.1326 ) (1.1329) (1.1328)
+Table 3 Wirelength for different run conﬁgurations against FLUTE [ 21] length: for WC ﬂoorplan instances only
+Circuit FCN(µm) FCH (µm) FCL(µm) BCN(µm) BCH(µm) BCL(µm) FLUTE( F)
+(FCN/F) (FCH/F) (FCL/F) (BCN/F) (BCH/F) (BCL/F) (µm)
+apte 450376.469 450376.469 450376.469 438912.781 439198.781 438912.781 389806.000
+(1.1554 ) (1.1554 ) (1.1554 ) (1.1260) (1.1267) (1.1260)
+hp 232782.313 232782.313 232782.313 230255.938 230255.938 230255.938 144993.000
+(1.6055) (1.6055) (1.6055) (1.5880 ) (1.5880 ) (1.5880 )
+xerox 1542729.875 1590995.125 1542729.875 1511243.250 1558185.250 1511243.250 1391401.000
+(1.1088) (1.1434) (1.1088) (1.0861 ) (1.1199) (1.0861 )
+ami33 120903.578 120903.578 120903.578 118746.414 118969.086 118746.414 105025.000
+(1.1512) (1.1512) (1.1512) (1.1306 ) (1.1328) (1.1306 )
+ami49 1914369.375 1914369.375 1914369.375 1898528.125 1898528.125 1898528.125 1684114.000
+(1.1367) (1.1367) (1.1367) (1.1273 ) (1.1273 ) (1.1273 )
+n10 24526.500 25116.500 24526.500 23707.500 24297.500 23707.500 20012.000
+(1.2256) (1.2551) (1.2256) (1.1847 ) (1.2141) (1.1847 )
+n30 74743.500 75105.500 74838.500 74151.500 74513.500 74246.500 59879.000
+(1.2482) (1.2543) (1.2498) (1.2384 ) (1.2444) (1.2399)
+n50 187971.000 189752.000 188476.000 187197.000 188994.000 187702.000 158173.000
+(1.1884) (1.1996) (1.1916) (1.1835 ) (1.1949) (1.1867)
+n100 277304.500 277950.500 277583.500 276545.000 277251.000 276824.000 238841.000
+(1.1610) (1.1637) (1.1622) (1.1579 ) (1.1608) (1.1590)
+n200 836136.000 865590.000 837493.000 835535.500 864329.500 836928.500 749479.000
+(1.1156) (1.1549) (1.1174) (1.1148 ) (1.1532) (1.1167)
+n300 946039.500 949547.500 947076.500 945688.500 949165.500 946675.500 830035.000
+(1.1398) (1.1440) (1.1410) (1.1393 ) (1.1435) (1.1405)
+Table 4 Via count for different run conﬁgurations: for BC (WC in brac kets)
+ﬂoorplan instance
+Circuit FCN FCH FCL BCN BCH BCL
+apte 404 508 404 412 504 412
+(452) (660) (452) (460) (656) (460)
+hp 502 720 502 536 730 536
+(430) (630) (430) (430) (626) (430)
+xerox 1190 1238 1190 1220 1272 1220
+(1401 ) (2261) (1401 ) (1527) (2369) (1547)
+ami33 1156 1500 1156 1162 1530 1162
+(1240) (1528) (1240) (1234 ) (1586) (1234 )
+ami49 3290 4466 3290 3406 4676 3406
+(3629 ) (3789) (3629 ) (3877) (4137) (3877)
+n10 176 176 176 176 176 176
+(220) (278) (220) (222) (260) (222)
+n30 937 941 937 956 960 956
+(1047) (1100) (1014 ) (1059) (1108) (1026)
+n50 3194 3609 3184 3191 3598 3181
+(3252 ) (5089) (3296) (3402) (5078) (3442)
+n100 6748 7553 6748 6795 7623 6799
+(7742 ) (10050) (7746) (7846) (10146) (7850)
+n200 18016 18040 18008 17977 17993 17969
+(16905 ) (26828) (17610) (17253) (27041) (17571)
+n300 29639 29785 29627 29687 29841 29675
+(32814 ) (35955) (33093) (33235) (36624) (33461)of routing demand and routing capacity) in any edge of grid gr aph
+model instead of absolute congestion, i.e., estimating tot al overﬂow
+by computing excess routing demand with respect to the capac ity
+over all edges. They proposed a new metric called average conges-
+tion per edge based on relative congestion for a certain percentage
+of top congested edges among all congested edges. This is den oted
+asACE(x%)where xis the percentage value of the worst congested
+edges. Based on this metric, an weighted average of ACE(x%)for
+four different values of x=0.5,1,2,5 is computed and denoted as
+wACE 4. In this work, we adopt a similar way to compute related
+congestion as normalized usage (vide Equation 2).
+In Table 5, we capture the wACE 4 values among all layers for
+each circuit for all the run conﬁgurations in BC and WC (in bra ck-
+ets) to showcase the corresponding congestion scenario whe n 100%
+routability is achieved. The results validate that our meth od con-
+forms to the congestion proﬁle depicted in Figure 5 and does n ot
+cross the value of 1 .0 in any case. The results presented in this table
+correspond to the maximum wACE 4 value for a given circuit and the
+one with best value among all the conﬁgurations is highlight ed with
+bold.
+In Table 6, we report runtime in seconds for all the circuits v ersus
+the said run conﬁgurations. These results correspond to bot h BC and
+WC (in brackets) ﬂoorplan instances. As we can see that the be st
+(as highlighted) runtime in the context of BC and WC (in brack ets)
+IET Research Journals, pp. 1–12
+10 c/circlecopyrtThe Institution of Engineering and Technology 2015
+
+--- PAGE 11 ---
+(a)
+(b)
+(c)
+Fig. 11 : Plot for best case (BC) and worst case (WC) ﬂoorplan
+instances of n300 vs. different run conﬁgurations: (a) Wirelength
+(µm), (b) Via Count, and (c) Runtime(sec)
+ﬂoorplan instances for a given circuit is given by either FCL orBCL
+for most of the cases.
+4.1 Results for IBM HB benchmarks
+In this paper, we also used IBM HB ﬂoorplanning benchmarks [2 7]
+in Table 7 for verifying the proposed early global routing me thod
+STAIRoute. These benchmarks were derived from ISPD98 place -
+ment benchmark circuits with certain modiﬁcations (see [27 ] for
+details). These ﬂoorplan instances for each circuit were ge nerated
+using Parquet [24, 25] using random seed.
+As mentioned earlier, we can not directly compare our result s
+with that of the state-of-the-art post-placment global rou ters. As a
+results, we come up with an indirect approach to compare wire -
+length obtained for each circuit, by normalizing it with ste iner lengthTable 5 Congestion (wACE4) for different run conﬁgurations: for BC (WC in brackets)
+ﬂoorplan instance
+Circuit FCN FCH FCL BCN BCH BCL
+apte 0.9011 0.8384 0.9011 0.9449 0.9063 0.9449
+(0.8738) (0.9861) (0.8738) (0.7971 )(0.8750) (0.7971 )
+hp 0.9914 0.9871 0.9914 0.9871 0.9853 0.9871
+(0.9906) (0.8135) (0.9906) (0.9906) (0.8021 )(0.9906)
+xerox 0.6229 0.6139 0.6229 0.6229 0.6090 0.6229
+(0.9940) (0.9375) (0.9940) (0.9583) (0.9375) (0.9583)
+ami33 0.9673 0.6874 0.9673 0.9712 0.6920 0.9712
+(0.9388) (0.9944) (0.9388) (0.9120) (0.8102) (0.9120)
+ami49 0.9750 0.9931 0.9750 0.9750 0.9976 0.9750
+(0.7129) (0.7215) (0.7129) (0.7115) (0.7068 )(0.7115)
+n10 0.6435 0.6435 0.6435 0.6435 0.7670 0.6435
+(0.9625) (0.9500) (0.9625) (0.9625) (0.9500) (0.9625)
+n30 0.6585 0.9826 0.6585 0.6570 0.9788 0.6570
+(0.9547) (0.9667) (0.9547) (0.9546) (0.9500) (0.9546)
+n50 0.8179 0.6627 0.8209 0.8163 0.6343 0.8182
+(0.8399) (0.8246) (0.8488) (0.8644) (0.8351) (0.8733)
+n100 0.9904 0.9772 0.9904 0.9871 0.9883 0.9871
+(0.9187 )(0.9974) (0.9187 )(0.9282) (0.9984) (0.9282)
+n200 0.4892 0.8269 0.4892 0.4831 0.8152 0.4831
+(0.8750) (0.6793) (0.8555) (0.8923) (0.6463) (0.8328)
+n300 0.6561 0.9863 0.6561 0.6681 0.9843 0.6681
+(0.9813) (0.9964) (0.9811) (0.9774) (0.9903) (0.9770)
+Table 6 Runtime (sec) for different run conﬁgurations: for BC (WC in brackets)
+ﬂoorplan instance
+Circuit FCN FCH FCL BCN BCH BCL
+apte 0.114 0.109 0.103 0.108 0.109 0.113
+(0.112) (0.106) (0.102 ) (0.103) (0.104) (0.103)
+hp 0.115 0.107 0.105 0.107 0.102 0.103
+(0.114) (0.107) (0.100 ) (0.107) (0.102) (0.101)
+xerox 0.126 0.124 0.122 0.122 0.121 0.121
+(0.140) (0.125) (0.116 ) (0.130) (0.125) (0.120)
+ami33 0.172 0.167 0.151 0.161 0.159 0.156
+(0.186) (0.178) (0.158 ) (0.158 ) (0.166) (0.170)
+ami49 0.464 0.453 0.438 0.441 0.458 0.442
+(0.483) (0.465) (0.446 ) (0.463) (0.465) (0.460)
+n10 0.122 0.099 0.101 0.101 0.101 0.102
+(0.109) (0.101 ) (0.105) (0.103) (0.105) (0.102)
+n30 0.181 0.164 0.166 0.164 0.160 0.164
+(0.162) (0.161) (0.153 ) (0.163) (0.164) (0.157)
+n50 0.423 0.410 0.398 0.414 0.399 0.396
+(0.449) (0.437) (0.440) (0.444) (0.441) (0.432 )
+n100 2.480 2.408 2.412 2.399 2.445 2.386
+(2.076) (2.096) (2.064) (2.073) (2.070) (2.054 )
+n200 18.342 18.741 17.718 18.201 18.175 17.533
+(21.472) (20.885) (20.909) (21.452) (21.315) (20.625 )
+n300 53.151 54.596 50.929 52.739 53.656 51.730
+(57.993) (58.719) (55.090 )(55.856) (58.742) (57.069)
+Table 7 IBM HB Floorplanning Benchmark Circuits [27]
+Circuit #Blocks #Nets Avg. HPWL
+Name NetDeg (106µm)
+ibm01 2254 3990 3.94 8.98
+ibm02 3723 7393 4.84 22.19
+ibm03 3227 7673 4.18 23.83
+ibm04 4050 9768 3.92 30.82
+ibm05 1612 7035 5.58 18.12
+ibm06 1902 7045 4.92 21.78
+ibm07 2848 10822 4.44 42.48
+ibm08 3251 11250 4.92 46.57
+ibm09 2847 10723 4.08 48.35
+ibm10 3663 15590 3.85 121.23
+computed by FLUTE [21]. The comparison results are summa-
+rized in Table 8 and shown that the values related STAIRoute o nly
+marginally higher. This is due to the fact that STAIRoute doe s not
+have the scope of routing the tiny nets that connect the stand ard
+cells, while the others presented in the table perform those tiny nets
+as well, in addition to the longer nets that can also be abstra cted at
+the ﬂooplanning level.
+IET Research Journals, pp. 1–12
+c/circlecopyrtThe Institution of Engineering and Technology 2015 11
+
+--- PAGE 12 ---
+Table 8 Normalized (w.r.t Steiner length [21]) wirelength between the existing
+post-placement global routers and STAIRoute
+Circuit Post-placement Global Routers STAIRoutec
+Name [28]b[12]b[29]b[1]b[30]b[9]b
+ibm01 1.071 1.042 1.068 1.053 1.059 1.039 1.156
+ibm02 1.036 1.032 1.038 1.018 1.027 1.024 1.175
+ibm03 1.007 1.007 1.007 1.005 1.010 1.005 1.175
+ibm04 1.045 1.028 1.046 1.027 1.045 1.023 1.155
+ibm05d- - - - - - 1.198
+ibm06 1.011 1.007 1.013 1.006 1.013 1.007 1.166
+ibm07 1.018 1.006 1.015 1.007 1.016 1.007 1.192
+ibm08 1.005 1.008 1.009 1.006 1.010 1.006 1.197
+ibm09 1.007 1.006 1.009 1.004 1.011 1.008 1.199
+ibm10 1.016 1.027 1.015 1.008 1.020 1.010 1.187
+Average 1.024 1.018 1.024 1.015 1.024 1.014 1.180
+b- using ISPD98 global routing benchmarks, c- using IBM-HB ﬂoorplanning
+benchmarks, and d- no result on ibm05 of ISPD98 benchmark by the existing global
+routers
+5 Conclusion
+In this paper, we proposed a novel early global routing frame -
+work based on monotone staircase regions obtained by hierar chical
+bipartitioning of a given ﬂooplan instances of a circuit. It thus
+immediately follows the ﬂoorplanning stage in the existing VLSI
+implementation ﬂow and hence require no detailed placement of
+standard cells in order to conduct global routing of the nets available
+at this level of design abstraction. Unlike the existing glo bal routers
+following the standard cell placement stage, the monotone s taircase
+regions act as the routing resources and the nets are routed t hough
+them for a given number of metal layers. Both unreserved or re served
+layer model can be used in this framework. The congestion sce nario
+is modeled in this routing model in such way that the utilizat ion is no
+more than 100% in any of the routing resources, by switching t o next
+permissible layer. Multi-terminal net decomposition usin g the pro-
+posed Steiner tree method is unique and no other existing met hods
+are known to have a similar model. Our experimental results s how
+that 100% routing completion is possible without any conges tion
+even for different capacity proﬁles that include constrain ed metal
+pitch/width variation due to recent fabrication processes . Addition-
+ally, employing different search directions shows that imp rovement
+in routed wirelength and via count may potentially be achiev ed.
+The proposed framework has a two fold potential advantage: ( a)
+evaluate the given ﬂoorplan on the basis of early global rout ing
+results obtained by STAIRoute, and (b) estimate the global r outing
+metrics and related information essential for the subseque nt stages
+of the design ﬂow. This work may be extended to incorporate de sign
+for manufacturability (DFM) issues by suitably modeling th em into
+the routing cost.
+6 References
+1 Roy, J.A., Markov, I.L.: ‘High-Performance Routing at the Nanometer Scale’,
+Computer-Aided Design of Integrated Circuits and Systems, IEEE Transactions
+on, 2008, 27, (6), pp. 1066–1077
+2 Pan, M., Chu, C. ‘FastRoute: A Step to Integrate Global Rout ing into Place-
+ment’. In: Computer-Aided Design, 2006. ICCAD ’06. IEEE/AC M International
+Conference on. (, 2006. pp. 464–471
+3 Lee, T.H., Wang, T.C.: ‘Congestion-Constrained Layer Ass ignment for Via Min-
+imization in Global Routing’, Computer-Aided Design of Integrated Circuits and
+Systems, IEEE Transactions on , 2008, 27, (9), pp. 1643–1656
+4 Sherwani, N.A.: ‘Algorithms for VLSI Physical Design Auto mation’. 2nd ed.
+(Norwell, MA, USA: Kluwer Academic Publishers, 1995)
+5 Sur.Kolay, S., Bhattacharya, B.B. ‘The cycle structure of channel graphs in
+nonsliceable ﬂoorplans and a uniﬁed algorithm for feasible routing order’. In:
+IEEE International Conference on Computer Design: VLSI in C omputers and
+Processors. (, 1991. pp. 524–527
+6 Guruswamy, M., Wong, D.F. ‘Channel routing order for build ing-block layout
+with rectilinear modules’. In: IEEE International Confere nce on Computer-Aided
+Design (ICCAD-89) Digest of Technical Papers. (, 1988. pp. 1 84–187
+7 Kastner, R., Bozorgzadeh, E., Sarrafzadeh, M.: ‘Pattern r outing: use and theory
+for increasing predictability and avoiding coupling’, Computer-Aided Design of
+Integrated Circuits and Systems, IEEE Transactions on , 2002, 21, (7), pp. 777–790
+8 Cao, Z., Jing, T.T., Xiong, J., Hu, Y., Feng, Z., He, L., et al .: ‘Fashion: A Fast
+and Accurate Solution to Global Routing Problem’, Computer-Aided Design of
+Integrated Circuits and Systems, IEEE Transactions on , 2008, 27, (4), pp. 726–7379 Chang, Y.J., Lee, Y.T., Gao, J.R., Wu, P.C., Wang, T.C.: ‘NT HU-Route 2.0: A
+Robust Global Router for Modern Designs’, IEEE Transactions on Computer-
+Aided Design of Integrated Circuits and Systems , 2010, 29, (12), pp. 1931–1944
+10 Lu, J., Sham, C.W. ‘LMgr: A low-Memory global router with d ynamic topology
+update and bending-aware optimum path search’. In: Quality Electronic Design
+(ISQED), 2013 14th International Symposium on. (, 2013. pp. 231–238
+11 Kar, B., Sur.Kolay, S., Mandal, C. ‘Global Routing Using M onotone Staircases
+with Minimal Bends’. In: 2014 27th International Conferenc e on VLSI Design,
+VLSID 2014, Mumbai, India, January 5-9, 2014. (, 2014. pp. 36 9–374
+12 Cho, M., Lu, K., Yuan, K., Pan, D.Z.: ‘BoxRouter 2.0: A Hybr id and
+Robust Global Router with Layer Assignment for Routability ’,ACM Trans
+Des Autom Electron Syst , 2009, 14, (2), pp. 32:1–32:21. Available from:
+http://doi.acm.org/10.1145/1497561.1497575
+13 Dai, K.R., Liu, W.H., Li, Y.L.: ‘NCTU-GR: Efﬁcient Simula ted Evolution-Based
+Rerouting and Congestion-Relaxed Layer Assignment on 3-D G lobal Routing’,
+Very Large Scale Integration (VLSI) Systems, IEEE Transact ions on , 2012, 20, (3),
+pp. 459–472
+14 Liu, W.H., Kao, W.C., Li, Y.L., Chao, K.Y.: ‘NCTU-GR 2.0: M ulti-
+threaded Collision-Aware Global Routing With Bounded-Len gth Maze Routing’,
+Computer-Aided Design of Integrated Circuits and Systems, IEEE Transactions
+on, 2013, 32, (5), pp. 709–722
+15 Kar, B., Sur.Kolay, S., Rangarajan, S.H., Mandal, C. ‘A fa ster hierarchical balanced
+bipartitioner for VLSI ﬂoorplans using Monotone Staircase Cuts’. In: Progress
+in VLSI Design and Test - 16th International Symposium, VDAT 2012, Shibpur,
+India, July 1-4, 2012. Proceedings. (, 2012. pp. 327–336
+16 Dasgupta, P., Pan, P., Nandy, S.C., Bhattacharya, B.B.: ‘ Monotone Biparti-
+tioning Problem in a Planar Point Set with Applications to VL SI’, ACM
+Trans Des Autom Electron Syst , 2002, 7, (2), pp. 231–248. Available from:
+http://doi.acm.org/10.1145/544536.544537
+17 Majumder, S., Sur.Kolay, S., Nandy, S.C., Bhattacharya, B.B.: ‘On Finding a
+Staircase Channel with Minimum Crossing Nets in a VLSI Floor plan’, Journal of
+Circuits, Systems and Computers , 2004, 13, (05), pp. 1019–1038. Available from:
+http://www.worldscientific.com/doi/abs/10.1142/S021 8126604001854
+18 Majumder, S., Sur.Kolay, S., Bhattacharya, B.B., Das, S. K.: ‘Hier-
+archical partitioning of VLSI ﬂoorplans by staircases’, ACM
+Trans Design Autom Electr Syst , 2007, 12, (1). Available from:
+http://doi.acm.org/10.1145/1217088.1217095
+19 Yang, H., Wong, D.F. ‘Efﬁcient Network Flow Based Min-cut Balanced Parti-
+tioning’. In: IEEE/ACM International Conference on Comput er-Aided Design. (,
+1994. pp. 50–55
+20 ‘EE Times: Layer-aware Optimization’. (, . Available fro m:
+https://www.eetimes.com/document.asp?doc_id=1279842
+21 Chu, C., Wong, Y.C.: ‘FLUTE: Fast Lookup Table Based Recti linear Steiner Min-
+imal Tree Algorithm for VLSI Design’, Computer-Aided Design of Integrated
+Circuits and Systems, IEEE Transactions on , 2008, 27, (1), pp. 70–83
+22 Hanan, M.: ‘On Steinerâ ˘A´Zs Problem with Rectilinear Distance’, SIAM Jour-
+nal on Applied Mathematics , 1966, 14, (2), pp. 255–265. Available from:
+http://dx.doi.org/10.1137/0114025
+23 Cormen, T.H., Leiserson, C.E., Rivest, R.L., Stein, C.: ‘ Introduction to Algo-
+rithms’. 3rd ed. (Cambridge, MA, USA: MIT Press, 2009)
+24 Adya, S.N., Markov, I.L.: ‘Fixed-outline ﬂoorplanning: Enabling hierarchical
+design’, IEEE Transactions on Very Large Scale Integration (VLSI) Sy stems , 2003,
+11, (6), pp. 1120–1135
+25 ‘Parquet ﬂoorplanner and mcnc/gsrc ﬂoorplanning benchm arks’. (, . Available
+from:https://vlsicad.eecs.umich.edu/BK/parquet
+26 Wei, Y., Sze, C., Viswanathan, N., Li, Z., Alpert, C.J., Re ddy, L., et al. ‘GLARE:
+Global and local wiring aware routability evaluation’. In: Design Automation
+Conference (DAC), 2012 49th ACM/EDAC/IEEE. (, 2012. pp. 768 –773
+27 ‘IBM-HB Floorplanning Benchmarks’. (, . Available from:
+https://cadlab.cs.ucla.edu/cpmo/HBsuite.html
+28 Ozdal, M.M., Wong, M.D.F.: ‘Archer: A History-Based Glob al Routing
+Algorithm’, IEEE Transactions on Computer-Aided Design of Integrated C ircuits
+and Systems , 2009, 28, (4), pp. 528–540
+29 Zhang, Y., Xu, Y., Chu, C. ‘FastRoute3.0: A fast and high qu ality global router
+based on virtual capacity’. In: Computer-Aided Design, 200 8. ICCAD 2008.
+IEEE/ACM International Conference on. (, 2008. pp. 344–349
+30 Mofﬁtt, M.D.: ‘MaizeRouter: Engineering an Effective Gl obal Router’, IEEE
+Transactions on Computer-Aided Design of Integrated Circu its and Systems , 2008,
+27, (11), pp. 2017–2026
+IET Research Journals, pp. 1–12
+12 c/circlecopyrtThe Institution of Engineering and Technology 2015

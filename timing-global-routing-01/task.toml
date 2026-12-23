@@ -2,15 +2,15 @@ version = "1.0"
 
 [metadata]
 id = "timing-global-routing-01"
-name = "Timing-Driven Global Routing Algorithm Optimization"
+name = "Timing-Driven Global Routing Algorithm Optimization (Offline v2)"
 author_name = "Liang Xiao"
 author_email = "lxiao23@cse.cuhk.edu.hk"
 difficulty = "hard"
 level = "L3"
 category = "Routing"
 stage = "Routing"
-task_version = "3.1.0"
-tags = ["eda", "physical-design", "global-routing", "timing-driven", "openroad", "cuda", "ispd2025"]
+task_version = "2.0.0-offline"
+tags = ["eda", "physical-design", "global-routing", "timing-driven", "openroad", "cuda", "ispd2025", "offline"]
 source = "Adapted from the ISPD 2025 Contest on Timing- and Power-Driven Global Routing (International Symposium on Physical Design, 2025)."
 openroad_repo = "https://github.com/liangrj2014/OpenROAD_ISPD25.git"
 openroad_commit = "1a29dadda2c06e2cb2f5b09b8f7425778dd88b47"
@@ -45,6 +45,7 @@ memory_mb = 65536
 storage_mb = 20480
 gpus = 1
 gpu_min_vram_gb = 16
+network_disabled = true
 
 [artifacts]
 submission_dir = "/workspace/submission"

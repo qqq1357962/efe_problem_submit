@@ -1,6 +1,6 @@
-# Workspace Guide (`timing-global-routing-01`)
+# Workspace Guide (`timing-global-routing-01`, Offline v2)
 
-Welcome to the Timing-Driven Global Routing workspace (all 6 ISPD 2025 benchmarks visible).
+Welcome to the **offline** Timing-Driven Global Routing workspace (all 6 ISPD 2025 benchmarks visible; external internet disabled).
 
 ## Directory Layout (Read-Only vs. Writable)
 
@@ -8,17 +8,21 @@ Welcome to the Timing-Driven Global Routing workspace (all 6 ISPD 2025 benchmark
 - `instruction.md`: Full problem specification, hints, 6-case anchor table, scoring formula, and rules.
 - `data/`:
   - `NanGate45/`: Standard cell & FakeRAM45 LEF/LIB files plus `setRC.tcl`.
-  - `benchmarks/`: All 6 benchmark cases:
-    - `visible_ariane/`, `visible_mempool_tile_wrap/`, `visible_bsg_chip/`
-    - `blind_ariane/`, `blind_mempool_tile_wrap/`, `blind_bsg_chip/`
-- `reference_routers/` (useful open-source reference code):
+  - `benchmarks/`: All 6 benchmark cases (`visible_ariane`, `visible_mempool_tile_wrap`, `visible_bsg_chip`, `blind_ariane`, `blind_mempool_tile_wrap`, `blind_bsg_chip`).
+- `reference_routers/` (5 open-source non-timing-driven GR codebases + OpenROAD source):
   - `instantgr/`: **0-point baseline** GPU global router (adapted to ISPD 2025 `.cap`/`.net`/`.route` I/O). Copy to `/workspace/work/` or `/workspace/submission/` before editing and building.
+  - `cugr2/`: CUGR 2.0 (`EDGE`) DAG-based 3D global router.
+  - `fastroute/`: FastRoute 4.1 (OpenROAD `grt`).
+  - `nthu_route/`: NTHU-Route (history-based congestion negotiation & layer assignment).
+  - `sproute/`: SPRoute (parallel negotiation-based global router).
   - `openroad_ispd25/`: C++ source of the pinned ISPD 2025 OpenROAD release (`grt`, `sta`, `rsz`, `stt`, `odb`, `rcx`).
-  - `fastroute/` & `cugr/`: Additional open-source global routing references.
+- `reference_papers/` (20 pre-bundled academic papers):
+  - `INDEX.md`: Categorized index of all 20 papers.
+  - `*.pdf`: Original paper PDFs.
+  - `text/*.txt`: Extracted plain-text versions searchable with `rg`, `grep`, `sed`.
 - `evaluation/`:
   - `evaluator.cpp`, `Makefile`, `openroad_evaluation.tcl`, `parse_metrics.py`, `score_all.py`, `anchors.json`.
   - Per-case scripts: `eval_visible_ariane.sh`, `eval_visible_mempool_tile_wrap.sh`, `eval_visible_bsg_chip.sh`, `eval_blind_ariane.sh`, `eval_blind_mempool_tile_wrap.sh`, `eval_blind_bsg_chip.sh`, plus `eval_all.sh`.
-  - You are allowed to inspect all evaluation scripts and C++ evaluator code, and to invoke OpenROAD commands (such as `report_timing`, `report_checks`, `report_net`, etc.) to debug timing bottlenecks.
 
 > **Note on OpenROAD `global_route` flags**: In `OpenROAD_ISPD25`, `global_route -capacity_file` and `-net_file` are **export/output** flags documenting how `.cap` and `.net` files are generated — NOT input flags.
 

@@ -67,11 +67,12 @@ COPY workspace/README.md /workspace/README.md
 COPY workspace/data /workspace/data
 COPY workspace/evaluation /workspace/evaluation
 COPY workspace/reference_routers /workspace/reference_routers
+COPY workspace/reference_papers /workspace/reference_papers
 
 # Pre-build official evaluator and InstantGR 0-point baseline, then lock reference/data read-only
 RUN make -C /workspace/evaluation clean evaluator && \
     bash /workspace/reference_routers/instantgr/build.sh && \
     mkdir -p /workspace/work /workspace/submission /workspace/eval_results && \
-    chmod -R a-w /workspace/data /workspace/evaluation /workspace/reference_routers /workspace/instruction.md /workspace/README.md
+    chmod -R a-w /workspace/data /workspace/evaluation /workspace/reference_routers /workspace/reference_papers /workspace/instruction.md /workspace/README.md
 
 CMD ["/bin/bash"]

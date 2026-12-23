@@ -1,0 +1,1190 @@
+--- PAGE 1 ---
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020 1217
+SALT: Provably Good Routing Topology by a
+Novel Steiner Shallow-Light Tree Algorithm
+Gengjie Chen and Evangeline F. Y . Young
+Abstract —In a weighted undirected graph, a spanning/Steiner
+shallow-light tree (SLT) simultaneously approximates: 1) shortest
+distances from a root to the other vertices and 2) the min-
+imum tree weight. The Steiner SLT has been proved to beexponentially lighter than the spanning one. In this paper, wepropose a novel Steiner SLT construction method called SteinerSLT (SALT), which is efﬁcient and has the tightest bound overall the state-of-the-art general-graph SLT algorithms. ApplyingSALT to Manhattan space offers a smooth tradeoff betweenrectilinear Steiner minimum tree and rectilinear Steiner mini-mum arborescence for VLSI routing. The adaption also reduces
+the time complexity from O(n
+2)t o O(nlogn). Besides, several
+effective post-processing methods, including safe reﬁnement andshallowness-constrained edge substitution, are proposed to fur-ther improve the result. The experimental results show that SALTcan achieve not only short path lengths and wirelength but also
+small delay, compared to both classical and recent routing tree
+construction methods.
+Index Terms —Global routing, physical design, Steiner tree,
+timing optimization.
+I. I NTRODUCTION
+TIMING and power have been being crucial issues in
+chip design since more than two decades ago. They
+also become increasingly more critical as technology scalesand application evolves. For example, 50%–80% of gates inhigh-performance ICs today are repeaters, which do not per-form useful computation but work for timing closure [3];over 50% of the chip at 8 nm will be powered off andcannot be utilized due to the power constraint [4]; the power-sensitive applications in mobile and Internet of Things becomeubiquitous [5].
+Interconnect, as the carrier of signals, determines the timing
+quality of ICs directly. It also signiﬁcantly inﬂuences powerand consumes more power than computation nowadays. Inrouting tree construction, both path length and tree weight (i.e.,wirelength) and are thus important. Essentially, tree weight
+Manuscript received June 15, 2018; revised October 19, 2018; accepted
+December 28, 2018. Date of publication January 23, 2019; date of currentversion May 22, 2020. This work was supported in part by the Research Grants
+Council of Hong Kong under Project CUHK14208914, and in part by the
+Hong Kong Ph.D. Fellowship Scheme. The preliminary version was presentedat the International Conference on Computer-Aided Design (ICCAD) in 2017.This paper was recommended by Associate Editors I. Bustany and C. Chu.
+(Corresponding author: Gengjie Chen.)
+The authors are with the Department of Computer Science
+and Engineering, Chinese University of Hong Kong, Hong Kong(e-mail: gjchen@cse.cuhk.edu.hk; fyyoung@cse.cuhk.edu.hk).
+Digital Object Identiﬁer 10.1109/TCAD.2019.2894653implies routing resource usage (routability), power consump-
+tion, cell delay, and wire delay, while path length implies wiredelay [6].
+A. Light Trees or Shallow Trees
+It is a well-studied problem if only one of the objectives
+between light tree weight and shallow path length is pursued,whether the domain is the spanning tree or the rectilinearSteiner one. For spanning trees, the minimum spanning tree(MST) can be obtained by various classical algorithms likePrim’s and Kruskal’s algorithms in O(m+nlogn)time; the
+shortest-path tree (SPT) can be constructed by Dijkstra’s algo-rithm in O(m+nlogn)time [7]. For rectilinear Steiner trees,
+the one with minimum tree weight is called a rectilinearSteiner minimum tree (RSMT), while the lightest one with allpaths from root being shortest is a rectilinear Steiner minimumarborescence (RSMA).
+The RSMT construction can be achieved by using Steiner
+nodes on Hanan grid [8] and is NP-hard [9]. Besides theexponential-time exact algorithms (e.g., GeoSteiner [10]),there are, however, many efﬁcient heuristics achieving good oreven near optimal quality. Rectilinear MST (RMST) achievesan 1.5-approximation [11] and can be constructed in O(nlogn)
+time [12]. Many fast algorithms (e.g., [13]–[19]) are alsoproposed in order to pursue a smaller tree weight.
+The RSMA construction is also NP-hard [20]. Approaches
+for optimal RSMAs include integer programming [21]and dynamic programming [22]. An O(nlogn)-time
+2-approximation is ﬁrst proposed by Rao et al. [23]
+and later generalized to all four quadrants by Córdova andLee [24]. Examples of efﬁcient heuristics are [25]–[27].
+B. Shallow Light Trees
+The spanning/Steiner shallow-light tree (SLT) combines
+the objectives of shallow path length and light tree weighttogether, as Table I and Fig. 1 show. In a spanning/Steinertree with shallowness αandlightness β, each path length is at
+mostαtimes the shortest-path distance, while the tree weight
+isβtimes the minimum tree weight. In an (¯α,¯β)-SLT,α≤¯α,
+andβ≤¯β.
+A spanning SLT approximates SPT and MST simultane-
+ously, where the tradeoff is in the order of (1+/epsilon1,O(1//epsilon1)).
+The ABP algorithm by Awerbuch et al. [28] and the BRBC
+algorithm by Cong et al. [29] are in fact identical and provide
+a bound of (1+2/epsilon1,
+1+[2//epsilon1]). After them, Khuller et al. [30]
+proposed the KRY algorithm with a bound of (1+/epsilon1,1+[2//epsilon1])
+and proves that the bound is the best possible one for span-ning trees. KRY also provides a smooth tradeoff between SPT
+0278-0070 c/circlecopyrt2019 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.
+See https://www.ieee.org/publications/rights/index.html for more information.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 2 ---
+1218 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+TABLE I
+SPANNING AND STEINER SLT S
+(a) (b) (c)
+(d) (e) (f)
+Fig. 1. Different routing topologies on the same net (the root is marked by
+red;αandβdenote shallowness and lightness). (a) Net on a regular grid.
+(b) Spanning SPT ( α=(13/13), β=(182/39)). (c) RMST/RSMT ( α=
+(39/13), β=(39/39)). (d) RSMA ( α=(13/13), β=(54/39)). (e) Spanning
+SLT (α=(17/13), β=(61/39)). (f) SALT ( α=(17/13), β=(44/39)).
+and MST controlled by /epsilon1, while ABP does not (e.g., an MST
+is not implied when /epsilon1=+ ∞ ). Besides, the PD algorithm
+due to Alpert et al. [32] smoothly trades off between SPT and
+MST, and has been widely used in industry [5]. However, theresulted tree is not guaranteed to be SLT.
+Recently, Steiner SLTs (SALTs) are proved to be
+exponentially lighter than spanning ones by Elkin andSolomon [1], [2]. The ES algorithm can efﬁciently build aSteiner (1+/epsilon1,O(log [1//epsilon1]))-SLT with a time complexity of
+O(n
+2). The constants in the shallowness–lightness bound of
+(1+2/epsilon1,4+2⌈log [2//epsilon1]⌉)are, however, quite large (log denotes
+log2in this paper). Held and Rotter [31] study the problem of
+SALT with vertex delays (measured by the number of bifur-cations). When vertex delays are not taken into account, theytighten the bound of ES to (1+/epsilon1,2+⌈log [2//epsilon1]⌉)in 2-D
+Manhattan space.
+C. Our Contributions
+In this paper, we propose an efﬁcient algorithm called SALT
+for constructing a Steiner SLT and apply it to routing topologyconstruction. This paper is an extension to the preliminaryversion [33]. Our contributions are summarized as follows.
+1) We propose SALT for the Steiner SLT on general
+graphs, whose shallowness–lightness bound is (1+/epsilon1,2+
+⌈log [2//epsilon1]⌉). To the best of our knowledge, the bound
+is tighter than all the previous methods for constructinggeneral-graph spanning/SALTs (see Table II).TABLE II
+HISTORICAL PROGRESS OF SLT S
+2) We simplify SALT and reduce the runtime from O(n2)
+toO(nlogn), when applying it to the Manhattan space
+for VLSI routing. We further decrease path lengthsand tree weight in the Manhattan space by integratingSALT with the classical RSMA [23] and RSMT [19]algorithms. The method (rectilinear SALT) provides asmooth tradeoff between RSMA and RSMT controlledby/epsilon1.
+1
+3) We apply several effective safe reﬁnement (SR) tech-
+niques to improve the wirelength and path lengths ofthe tree output by rectilinear SALT.
+4) As another post-processing step, we design an edge sub-
+stitution algorithm to further minimize the wirelength,where slight path length degradation is allowed but iscontrolled under the shallowness constraint.
+Note that we follow the deﬁnition in ES [2] for the
+general-metric Steiner tree. There are, however, some lim-itations on the generality (e.g., cannot be embedded into aEuclidean metric). The deﬁnition will be introduced in detailin Section II-A1.
+As a geometric approach for VLSI routing, our method
+directly targets wirelength and path lengths instead of a highlyaccurate timing model. However, this is desirable due to threereasons. First, SALT provides a bounded tradeoff and has astrong global view. It can generate high-quality initial solutionsfor later stage optimization. Second, the linear delay model isreasonable due to buffering [34], [35], wire sizing, and layerassignment, compared to the Elmore delay model. Third, inthe experiment, SALT is also comparable in terms of Elmoredelay with the state-of-the-art Steiner tree construction methodtargeting Elmore delay directly [36]–[38].
+Last but not least, we want to highlight that even though
+the bound analysis of SALT is complicated, it can be eas-ily implemented with hundreds of lines of codes. The sourcecode of SALT implementation is also publicly available athttps://github.com/chengengjie/salt .
+The remainder of this paper is organized as follows. The
+SALT algorithm on general graph (SALT) is presented inSection II. Its adaption to the Manhattan space (rectlinearSALT) is detailed in Section III. The post-processing tech-niques for further improving constructed trees are illustratedby Sections IV and V. In the end, Section VI shows and ana-lyzes the experimental results, and Section VII concludes thispaper.
+1It was found after the preliminary version of this paper was published that
+our rectilinear SALT achieves the same bound as the approach in [31] in the
+Manhattan space. A minor difference is that rectilinear SALT incorporates aclassical RSMA method [24] directly, leading to better Steiner trees in prac-tice. Another small difference is that we break a tie (line 19 of Algorithm 2)
+to reduce the wirelength.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 3 ---
+CHEN AND YOUNG: SALT: PROV ABLY GOOD ROUTING TOPOLOGY BY NOVEL SALT ALGORITHM 1219
+TABLE III
+NOTATIONS USED IN ES
+Algorithm 1 ES
+Require: Graph G=(V,E,w), root r, trade-off parameter /epsilon1;
+Ensure: Steiner SLT T=(V/prime,E/prime,w/prime)with V/prime⊇Vthat dominates
+G;
+1:TM←MST(G);
+2:P←Hamiltonian path based on TMstarting from r;
+3:Breakpoint set B←∅ ;
+4:Breakpoint b←r;
+5:forv←P1toPndo
+6: ifdP(b,v)>/epsilon1·dG(r,v)then
+7: b←v;
+8: B←B∪{b};
+9:TB←Steiner SPT on G[B∪{r}] rooted at r;
+10:T←spanning SPT on graph TM∪TB;
+II. S TEINER SHALLOW -LIGHT TREE ALGORITHM
+The exact problem formulation and the ES algorithm [2]
+for the SALT are ﬁrst brieﬂy introduced as preliminaries. The
+framework as well as the light Steiner SPT construction of
+SALT is then described, followed by the bound analysis.
+A. Preliminaries
+1) Problem Formulation: Our SALT algorithm on general
+graphs is under the same problem formulation used in [2].A spanning/Steiner tree Tof a weighted undirected n-vertex
+graph G=(V,E,w)with respect to a root vertex ris called an
+SLT if: 1) it approximates all shortest-path distances d
+G(r,v)
+from rtov∈Vand 2) its weight w(T)is bounded by that
+of MST w(MST(G)).F o ra (¯α,¯β)-SLT: 1) the shallowness
+α=max{[dT(r,v)/dG(r,v)]|v∈V\{r}} ≤ ¯αand 2) lightness
+β=[w(T)/w(MST(G))]≤¯β. Note that on a graph that is
+metric (i.e., with edge weights satisfying triangle inequality),a lightness bound with respect to MST infers one with respectto SMT because w(MST(G))≤2·w(SMT(G))(i.e., w(T)≤¯β·
+w(MST(G))≤2·¯β·w(SMT(G))). For rectilinear Steiner trees,
+the gap is smaller with w(RMST (G))≤1.5·w(RSMT (G)).
+Considering the general metric scenario, a Steiner tree for
+a graph G=(
+V,E,w)is deﬁned as a tree T=(V/prime,E/prime,w/prime)
+with V/prime⊇Vandw/prime:E/prime→R+thatdominates the metric MG
+induced by G, i.e.,∀u,v∈V,dT(u,v)≥dG(u,v).
+Even though such SALT cannot be embedded into many
+metric spaces (e.g., Euclidean space2or ﬁnite graph metrics),
+it is applicable to the Manhattan space, which will be shownin Section III. For simplicity of illustration, we henceforthassume all the input graph Gis complete and metric. Indeed,
+any weighted undirected graph G
+∗deﬁnes a metric space and
+thus implies a graph Gthat is complete and metric.
+2) ES Algorithm: The ES algorithm extends the ABP algo-
+rithm for spanning SLTs to Steiner ones. The key steps areshown in Algorithm 1 and Fig. 2 with notations summarizedin Table III. Its main idea is to accumulate the distance along
+2In the Euclidean plane, a bound of (1+/epsilon1,O(√[1//epsilon1]))is achievable and
+tight for SALTs [39], [40].
+(a) (b) (c) (d)
+Fig. 2. Sample run of Algorithm 1 ( /epsilon1=1). (a) Construct MST TM(shal-
+lowness α=3.14 and lightness β=1). (b) Identify breakpoints B(circled
+by green) on the Hamiltonian path P, where each blue arrow points from
+a nonbreakpoint vto its previous vertex for accumulating distance dP(b,v).
+(c) Obtain the Steiner SPT TBonG[B∪{r}], and get graph TM∪TB.( d )
+Construct the spanning SPT on TM∪TB, which is the desired SALT T
+(α=1.90,β=1.06).
+a Hamiltonian path Pand identify a breakpoint bwhenever
+the accumulated distance becomes too long. Breakpoints arethen connected to the root rdirectly by a Steiner SPT (line 9).
+In this way, the distance d
+T(r,b)between a breakpoint band
+rin the tree Tbecomes the shortest-path distance dG(r,b).
+For other vertices, the path length is bounded.
+The Steiner SPT for connecting breaking points is a dedi-
+cated design (refer to [2, Sec. 2] for details). Applying it toa graph G
+/primeleads to the lightness bound ¯β=1+2⌈logn⌉.
+The algorithm starts by building a skeleton of a full balancedbinary tree, of which the leaves are the original vertices andthe inner nodes are Steiner points. From bottom to top, theedge weights are assigned carefully, to make sure the tree willbe an SPT that dominates G.
+ES is not complicated, but surprisingly, it leads to an expo-
+nentially lighter SLT than ABP. Besides, it is reasonably fast.The exact bounds are shown by Theorem 1.
+Theorem 1: The ES algorithm generates a Steiner (1+
+2/epsilon1,4+2⌈log [2//epsilon1]⌉)-SLT in O(n
+2)time.
+Proof: See [2, Lemmas 3.4–3.6].
+B. Framework
+SALT ﬁrst identiﬁes some breakpoints on an initial topology
+and then connect them to the root by a Steiner SPT, which issimilar to ES. Inspired by the KRY algorithm [30], we proposeto use: 1) a tighter criterion for identifying breakpoints and 2) abetter initial topology (i.e., an MST instead of a Hamiltonianpath) in the SALT construction. The framework with the twoeffective techniques is illustrated by Algorithm 2 and Fig. 3with additional notations summarized in Table IV . As a sub-routine, the light Steiner SPT construction method will bedescribed by Algorithm 3 in the next section.
+In SALT, the solution is initialized to an MST and gradu-
+ally modiﬁed toward an SALT. The major routine is based ona depth-ﬁrst search on the MST (function DFS). During DFS,
+if the shallowness constraint is violated at a vertex, the vertexwill become a breakpoint (line 9). In the end, breakpoints willbe connected to rvia an SPT, so its distance estimate d[v]i s
+set to the shortest-path distance d
+G(r,v)for relaxing the dis-
+tance estimates of the other vertices (line 10). Two relaxationsare conducted on each edge, from parent to child and fromchild to parent (lines 12 and 14). After DFS, edges (v,p[v])
+for nonbreakpoints vdeﬁne a forest F, with tree roots being
+breakpoints. In the end, breakpoints are connected to rby a
+Steiner SPT T
+B.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 4 ---
+1220 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+TABLE IV
+ADDITIONAL NOTATIONS USED IN SALT
+Algorithm 2 SALT
+Require: Graph G=(V,E,w), root r, trade-off parameter /epsilon1;
+Ensure: Steiner SLT T=(V/prime,E/prime,w/prime)with V/prime⊇Vthat dominates
+G;
+1:Initialize ( B←∅,d[r]=0,∀v∈V,d[v]=+ ∞ ,p[v]=null);
+2:TM←MST(G);
+3:DFS( r,TM);
+4:Forest F←{(v,p[v])|v∈V\(B∪{r})};
+5:TB←Steiner SPT rooted at rforG[B∪{r}] by Algorithm 3;
+6:T←F∪TB;
+7:function DFS( v,TM)
+8: ifd[v]>(1+/epsilon1)·dG(r,v)then
+9: B←B∪{v};
+10: d[v]←dG(r,v);
+11: foreach child uofvinTMdo
+12: RELAX (v,u);
+13: DFS( u,TM);
+14: RELAX (u,v);
+15:function RELAX (u,v)
+16: ifd[v]>d[u]+w(uv)then
+17: d[v]←d[u]+w(uv);
+18: p[v]←u;
+19: else if d[v]=d[u]+w(uv)andw(p[v]v)<w(uv)then
+20: p[v]←u;
+(a) (b) (c)
+Fig. 3. Sample run of Algorithm 2 ( /epsilon1=1). (a) Construct MST TM,w h e r e
+each blue arrow points from a vertex vto its parent p[v]. (b) Update p[v]
+and identify breakpoints B(circled by green) during the DFS on TM, which
+results to a forest Fwith tree roots being B. (c) Obtain the Steiner SPT TB
+onG[B∪{r}], and T=F∪TBis the ﬁnal SALT (shallowness α=1.43,
+lightness β=1.05).
+The relaxation (function Relax )f r o mv e r t e x utovmeans
+updating distance estimate d[v] if the path from rviautov
+is shorter (line 16). Different from KRY , we also update theparent p[v]o fveven if d[v] can not be shortened but its edge
+to the parent can becomes shorter (line 19). The latter situationactually frequently happens in Manhattan space and beneﬁtsthe tree weight.
+The two techniques mentioned above are detailed here.
+First, breakpoints are identiﬁed by checking distance esti-mate d[v] instead of the accumulated distance d
+P(b,v)on
+the Hamiltonian cycle (in Algorithm 1 line 6). As a straight-forward modiﬁcation, d[v] can be the sum of the shortest-path
+length d
+G(r,b)(from rto the previous breakpoint b) and the
+path length dP(b,v)(from btov), which is an upper bound
+ondT(r,v)in the ﬁnal T. More speciﬁcally, we can change
+the condition dP(b,v)>/epsilon1 ·dG(r,v)todG(r,b)+dP(b,v)>
+(1+/epsilon1)·dG(r,v). Note that the value of d[v] in Algorithm 2TABLE V
+ADDITIONAL NOTATIONS USED IN LIGHT STEINER SPT
+Fig. 4. During the Steiner SPT construction, neighboring vertices in Lare
+merged pair by pair into Steiner vertices in L/prime. Shown by the enlarged the
+ﬁgure, vertices Lk(i.e., zl)a n d Lk+1(i.e., zr) are merged to a Steiner vertex
+zinL/prime.
+is computed correctly by the relaxation steps before and after
+each recursive call (lines 12 and 14). Second, the initial topol-ogy is an MST instead of a Hamiltonian path. In this way, thedistance estimate d[v] is according to the MST, which is tighter
+than d[v]=d
+G(r,b)+dP(b,v)based on the Hamiltonian path
+and can trigger fewer breakpoints. Note that in extreme cases,the second technique brings no beneﬁt (e.g., MST is also aHamiltonian path), but it does help in most practical cases.
+C. Light Steiner Shortest-Path Tree
+A light Steiner SPT can be constructed by Algorithm 3,
+which has smaller tree weight than that in the ES algorithm.Notations used are in Table V and Fig. 4.
+Same as the Steiner SPT in ES, our SPT is also a full
+balanced binary tree, with leaves being the given verticesand inner nodes being Steiner vertices. Initially, the vertexsequence Lcontains all the given vertices. In each iteration of
+the main loop (lines 4–13), neighboring vertices are merged(i.e., connected to a parent Steiner vertex) pair by pair to formthe vertex sequence L
+/primefor the next iteration. Note that the ver-
+tex number is reduced by half in each iteration and eventuallybecomes one.
+When a Steiner vertex zis inserted as the parent for vertices
+z
+landzr, the edge weights are assigned under the consideration
+of disbalance band distance surplus s
+b(zl,zr)=t(zl)−t(zr) (1)
+s(zl,zr)=max{dG(vl,vr)−dT(zl,vl)−dT(zr,vr)
+|vl∈Leaves (zl),vr∈Leaves (zr)} (2)
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 5 ---
+CHEN AND YOUNG: SALT: PROV ABLY GOOD ROUTING TOPOLOGY BY NOVEL SALT ALGORITHM 1221
+Algorithm 3 Light Steiner SPT
+Require: Graph G=(V,E,w), root r;
+Ensure: Steiner SPT T=(V/prime,E/prime,w/prime)with V/prime⊇Vthat dominates
+G;
+1:Initialize ( V/prime←V,E/prime←∅,∀v∈V,t(v)←dG(r,v));
+2:L←Hamiltonian circle based on MST(G)(Ln+1=L1);
+3:while |L|>1do
+4: fork=1t o ndo
+5: Calculate b(Lk,Lk+1),s(Lk,Lk+1)by (1) (2);
+6: c(Lk,Lk+1)←max{s(Lk,Lk+1),|b(Lk,Lk+1)|};
+7: ML←a light perfect (or near perfect) matching on the circle
+deﬁned by Landc;
+8: L/prime←empty vertex sequence;
+9: forLkLk+1∈MLdo
+10: ADDSTEINER (Lk,Lk+1);
+11: if|L|is odd then
+12: Append the unmatched vertex to L/prime;
+13: L←L/prime;
+14:function ADDSTEINER (zl,zr)
+15: Add a Steiner vertex zinto V/prime;
+16: Add edges zzlandzzrinto E/prime;
+17: if|b(zl,zr)|≤s(zl,zr)then
+18: w/prime(zzl)←s(zl,zr)+b(zl,zr)
+2;
+19: w/prime(zzr)←s(zl,zr)−b(zl,zr)
+2;
+20: else
+21: w/prime(zzl)←max{b(zl,zr),0};
+22: w/prime(zzr)←max{−b(zl,zr),0};
+23: t(z)←dG(r,v)−dT(z,v)for an arbitrary v∈Leaves (z);
+24: Append ztoL/prime;
+where t(z)is the distance from root rto vertex zin the ﬁnal
+SPT. It is obvious that t(z)=dG(r,z)ifzis a leaf. tandb
+help maintain Tto be an SPT and require the choice of edge
+weights w/prime(zzl)andw/prime(zzr)to satisfy
+w/prime(zzl)−w/prime(zzr)=b(zl,zr). (3)
+In this way, t(zl)=t(z)+w/prime(zzl)andt(zr)=t(z)+w/prime(zzr)
+can be true at the same time. For distance surplus s,w/prime(zzl),
+andw/prime(zzr)should satisfy
+w/prime(zzl)+w/prime(zzr)≥s(zl,zr). (4)
+This guarantees dG(vl,vr)≤dT(zl,vl)+w/prime(zzl)+w/prime(zzr)+
+dT(zr,vr)=dT(vl,vr)(i.e., Tdominates G). Algorithmic
+details are in function AddSteiner . Note that in line 23,
+arbitrary v∈Leaves (z)can be picked to calculate t(z)due to
+the following lemma.
+Lemma 1: In Algorithm 3, for any vertex zinTand any
+vertex v∈Leaves (z),dG(r,v)−dT(z,v)is a constant.
+Proof: See [2, Lemma 2.2].
+Unlike the ES algorithm, which ﬁrst determines the full-tree
+topology based on a Hamiltonian path and then assigns weightto the edges, our algorithm calculates the edge cost c(L
+k,Lk+1)
+along Lat each level and selects a good matching MLto add
+Steiner vertices. According to the function AddSteiner ,i f
+a Steiner point zis inserted, the sum c(zl,zr)of the weights
+of the two edges added will be
+c(zl,zr)=w/prime(zzl)+w/prime(zzr)=max{|b(zl,zr)|,s(zl,zr)}.(5)
+Since a cycle of even (resp. odd) number of edges can be
+decomposed into two perfect (resp. near perfect) matching,the weight of the lighter one will be no more than half of thecycle weight. In this way, the sum of the weights of the added
+edges is bounded.
+Another technique that we use is to include the root rinto
+the initial Hamiltonian circle. In this way, an edge betweenthe ﬁnal Steiner point and ris avoided and saved.
+T h er e s u l t e dt r e e Tis an SPT, of which the proof is simple
+and is similar to that in [2].
+D. Bound Analysis
+We ﬁrst analyze the lightness βof the Steiner SPT generated
+by Algorithm 3.
+Lemma 2: In Algorithm 3, for any vertex zinT, there exist
+v
+i,vj∈Leaves (z), such that dT(z,vi)+dT(z,vj)=dG(vi,vj).
+Proof: See Appendix A.
+The next lemma is the key to our weight analysis, which
+shows that the weight of the circle deﬁned by Land c
+is bounded by the weight of the initial Hamiltonian cycleW(1,n+1)=/summationtext
+n
+k=1dG(vk,vk+1).
+Lemma 3: For the vertex sequence Lin any iteration of
+Algorithm 3,/summationtext|L|−1
+k=1c(Lk,Lk+1)≤W(1,n+1).
+Proof: See Appendix B.
+Lemma 4: In the ith iteration of Algorithm 3, the total
+weight of added edges W/prime
+i≤w(MST(G)).
+Proof: Due to the perfect (or near perfect) matching
+used and Lemma 3, W/prime
+i≤(1/2)·/summationtext|L|−1
+k=1c(Lk,Lk+1)≤
+(1/2)·W(1,n+1). Because of triangle inequality, W(1,n+
+1)≤ 2·w(MST(G)). By combining them, W/prime
+i≤
+w(MST(G)).
+With the help of Lemma 4, the lightness bound of
+Algorithm 3 can be easily proved to be ¯β=⌈logn⌉.N o t e
+that the Steiner SPT in ES has ¯β=1+2⌈logn⌉, which is
+more than twice of ours.
+Theorem 2: The Steiner SPT Tgenerated by Algorithm 3
+has lightness bound ¯β=⌈logn⌉.
+Proof: With⌈logn⌉iterations, |L|can be reduced from
+nto 1. Therefore, w(T)=/summationtext⌈logn⌉
+i=1W/prime
+i≤⌈ logn⌉·
+w(MST(G)).
+We then analyze the bounds on shallowness αand lightness
+βof SALT. Two lemmas are ﬁrst needed.
+Lemma 5: In Algorithm 3, if/summationtext
+v∈V\{r}dG(r,v)≤θ·η( θ≥
+1,η> 0), then w(T)≤⌈logθ⌉·w(MST(G))+η.
+Proof: See Appendix C.
+Lemma 6: In SALT,/summationtext
+v∈BdG(r,v)≤[2//epsilon1]·w(MST(G)).
+Proof: See [30, Lemma 3.2].
+According to Lemma 6, KRY , which connects breakpoints to
+root rby edges directly, leads to a spanning (1+/epsilon1,1+[2//epsilon1])-
+SLT. Introducing Steiner points by Algorithm 3 makes thebound tighter.
+Theorem 3: SALT generates a Steiner (1+/epsilon1,2+
+⌈log [2//epsilon1]⌉)-SLT.
+Proof: Whenever d[v]o fav e r t e x vexceeds (1+/epsilon1)times its
+shortest-path length d
+G(r,v),d[v]i ss e tt o dG(r,v)and ﬁxed.
+Therefore, we have shallowness α≤1+/epsilon1.
+Since TBis a Steiner SPT on graph G[B∪{r}], substi-
+tuting θ=[2//epsilon1] and η=w(MST(G))(by Lemma 6) into
+Lemma 5 makes w(TB)≤(1+⌈log [2//epsilon1]⌉)·w(MST(G)).
+Besides, w(F)≤w(MST(G))because F⊂MST(G).
+Hence, w(T)=w(TB)+w(MST(G))≤(2+⌈log [2//epsilon1]⌉)·
+w(MST(G)).
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 6 ---
+1222 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+Algorithm 4 Rectilinear SALT
+Require: Points Von Manhattan plane, root r;
+Ensure: Rectilinear Steiner SLT T=(V/prime,E/prime)with V/prime⊇V;
+1:Initialize ( B←∅,d[r]=0,∀v∈V,d[v]=+ ∞ ,p[v]=null);
+2:TM←RSMT on Vby FLUTE;
+3:DFS( r,TM);
+4:Forest F←{(v,p[v])|v∈V\(B∪{r})};
+5:TB←RSMA rooted at ronB∪{r}by CL;
+6:T←F∪TB;
+7:function DFS( v,TM)
+8: ifv∈Vandd[v]>(1+/epsilon1)·dG(r,v)then
+9: B←B∪{v};
+10: d[v]←dG(r,v);
+11: foreach child uofvinTMdo
+12: RELAX (v,u);
+13: DFS( u,TM);
+14: RELAX (u,v);
+(a) (b) (c) (d)
+Fig. 5. Sample run of Algorithm 4 ( /epsilon1=1). (a) Construct RSMT TMby
+FLUTE (shallowness α=2.66, lightness β=0.91). (b) Get breakpoints B
+(circled by green) and forest F. (c) Obtain the RSMA TBonG[B∪{r}]b y
+CL and T=F∪TBis the rectilinear SALT ( α=1.22,β=1.01). (d) RSMA
+by CL on the net ( α=1,β=1.11).
+III. R ECTILINEAR STEINER SHALLOW -LIGHT
+TREE ALGORITHM
+SALT, which generates a Steiner (1+/epsilon1,2+⌈log [2//epsilon1]⌉)-
+SLT for a general graph, can be directly applied in theManhattan space. However, it can be enhanced with thehelp of some special properties as well as classical algo-rithms. The resulted algorithm, rectilinear SALT, is shown byAlgorithm 4 and Fig. 5. W.l.o.g., we assume that the root ris
+at the origin of the space.
+First of all, to build a rectilinear Steiner SPT, adding a
+Steiner point to merge two vertices (function AddSteiner in
+Algorithm 3) becomes easier on Manhattan plane. In the fol-lowing discussion, we focus on the 2-D situation, but it can beextended to higher dimensions. For two vertices z
+l=(xzl,yzl)
+and zr=(xzr,yzr),t h e xcoordinate of their parent Steiner
+point zis
+xz=⎧
+⎪⎨
+⎪⎩min/braceleftbig
+xzl,xzr/bracerightbig
+,xzl,xzr≥0
+max/braceleftbig
+xzl,xzr/bracerightbig
+,xzl,xzr≤0
+0, xzl·xzr<0.(6)
+yzis computed similarly. This location assignment of zis deter-
+mined by distances w/prime(zzl),w/prime(zzr), and t(z). Note that the case
+|b(zl,zr)|>s(zl,zr)(Algorithm 3 lines 20–22) never happens
+now. Intuitively, such Steiner point zmaximizes the overlap-
+ping of the two shortest paths from rto vertices zland zr.
+In this way, the coordinate of zcan be directly obtained from
+locations of zlandzr, which avoids the checking of all leavesofzland zrin (2). Therefore, the time complexity is now
+bounded by obtaining the MST and is improved to O(nlogn).
+Second, the Steiner SPT problem in Manhattan space is
+exactly the classical RSMA problem [20], [23]. The CL heuris-tics [24] is an approximation algorithm produces a tree ofweight at most twice the optimal. In practice, it is mostlyoptimal or near optimal, and is very efﬁcient with a time com-plexity of O(nlogn). On the other hand, our light Steiner SPT
+algorithm with lightness β≤⌈log [2//epsilon1]⌉m a yb ef a ra w a y
+from the optimal SPT in worst cases. For example, when allvertices locate on a straight line, the optimal SPT is a path andalso the MST (i.e., β=1). Hence, we use CL to construct
+the Steiner SPT to further reduce the tree weight in practice(Algorithm 4 line 5). Note that this modiﬁcation maintain theproved complexity for both the quality (shallowness αand
+lightness β) and time of Algorithm 2. While the constant in
+the shallowness bound ( ¯α=1+/epsilon1) is also maintained, the
+constant in the lightness bound ( ¯β=2+⌈log [2//epsilon1]⌉) may be
+slightly worsened in some corner cases but is better or muchbetter in most cases.
+Third, instead of starting from an MST in Algorithm 2,
+an initial tree with lighter weight is achievable by allow-ing Steiner points. In Manhattan space, RSMT is a well-investigated problem, and FLUTE [19] is adopted in ourimplementation (Algorithm 4 line 2). In this way, the boundon the tree weight w(T)actually becomes tighter. There is
+still w(T)≤(2+⌈log [2//epsilon1]⌉)·w(T
+M), where TMis MST in
+Theorem 3 but now becomes RSMT. Note that different fromAlgorithm 2, the Steiner vertices in the RSMT do not need tobe checked during the DFS (Algorithm 4 line 8).
+By the above modiﬁcations, we reduce the lightness βof
+the SALT constructed and improve the time complexity toO(nlogn). From another viewpoint, rectilinear SALT is a
+smooth tradeoff between RSMA and RSMT. The smaller the/epsilon1, the closer the rectilinear SALT is to an RSMA; the larger
+the/epsilon1, the closer it is to an RSMT. It is almost a CL RSMA
+when/epsilon1=0 and an FLUTE RSMT when /epsilon1=+ ∞ . In the mid-
+dle, it is a bounded tradeoff between them. To a certain extent,Fig. 5 illustrates the situation. The RSMT in Fig. 5(a) is thelightest but has some long paths, while the RSMA in Fig. 5(d)is the shallowest but is of a large tree weight. Combining thestrengths of the both, the rectilinear SALT in Fig. 5(c) is notonly light but also shallow.
+IV . S
+AFE REFINEMENT
+Three effective SR techniques are adopted to further
+improve rectilinear SALT, including intersected edge cancel-ing (IEC), L-/Z-shape edge ﬂipping (LEF), and U-shape edgeshifting (UES). They are safe as they improve wirelengthor path length or both without worsening any of them. Forsimplicity, rectilinear SALT will be referred as SALT hereafter.
+A. Intersected Edge Canceling
+In SALT, edges in RSMA T
+Bmay intersect with edges in
+forest F, since TBand Fare constructed separately. Here,
+theintersection between two edges in the Manhattan space
+means that their bounding boxes intersect, which is illustratedby Fig. 6(a). For intersected edges v
+3v1and v4v2, we can
+add a Steiner vertex zwithin the intersection box, connect
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 7 ---
+CHEN AND YOUNG: SALT: PROV ABLY GOOD ROUTING TOPOLOGY BY NOVEL SALT ALGORITHM 1223
+(a) (b) (c)
+(d) (e) (f)
+Fig. 6. IEC (arrows point to parents). (a) Intersection box (ﬁlled by gray).
+(b) Child corners v/prime
+3,v/prime
+4.( c ) zshould be on edge v/prime
+3,v/prime
+4.( d ) zshould be either
+v/prime
+3orv/prime
+4. (e) First solution. (f) Second solution.
+child vertices v 3and v4to it, and then connect it to either
+v1orv2. By choosing the shorter path between (z,v1,..., r)
+and(z,v2,..., r), both path lengths and wirelength can be
+reduced. The question is where the best location for the Steinervertex zis, and it can be answered by Theorem 4. Among the
+four corners of an intersection box, a child corner is the closest
+to a child vertex [e.g., v
+/prime
+3andv/prime
+4in Fig. 6(b)].
+Theorem 4: For intersected edges, the optimal Steiner ver-
+texzis a child corner of the intersection box.
+Proof: First, zshould be on a child edge (i.e., the edge
+between the two child corners). If not, its projected point z/primeon
+the child edge can improve the wirelength without impactingpath lengths [Fig. 6(c)]. Supposing zis connected to v
+1, there
+isw(v3z)+w(v4z)+w(zv1)=(w(v3z/prime)+w(z/primez))+(w(v4z/prime)+
+w(z/primez))+(w(z/primev1)−w(z/primez))≥w(v3z/prime)+w(v4z/prime)+w(z/primev1).
+When zis on the child edge but not a child corner, it can
+be improved by moving to a child corner [Fig. 6(d)]. Assumezis still connected to v
+1. For wirelength, there is w(v3z)+
+w(v4z)+w(zv1)≥w(v3v/prime
+4)+w(v4v/prime
+4)+w(v/prime
+4v1); for path
+lengths, there is w(v4z)+w(zv1)≥w(v4v/prime
+4)+w(v/prime
+4v1), while
+w(v3z)+w(zv1)=w(v3v/prime
+4)+w(v/prime
+4v1).
+The argument is similar if zis connected to v2. In short,
+the optimal solution is a child corner (either v/prime
+3orv/prime
+4)s h o w n
+by Fig. 6(e) and (f). Note that, in some cases, the two childcorners may merge into one, or the intersection box may evendegenerates to a segment, but our discussion is generic.
+For a Steiner tree, we propose an iterative scheme for iden-
+tifying and canceling all the intersected edges (Algorithm 5)based on R-tree [41]. Throughout the process, the major invari-ant is that the boxes in R-tree Rdo not intersect with each
+other. By iteratively examining boxes (lines 3–11), a new boxrwill be broken or shrank (due to the intersection cancel-
+ing in Fig. 6) until all the intersections caused by it has beenresolved. Regarding the running time of Algorithm 5, it isO(nlogn)thanks to the O(logn)-time query of R-tree and the
+O(n)edges in total.
+B. L-/Z-Shape Edge Flipping
+Edges may be overlapped with each other by ﬂipping (in L
+or Z shape) and thus improves wirelength and path lengths, asAlgorithm 5 IEC
+Require: Tree T;
+Ensure: Tree T/primewithout intersected edges;
+1:Queue Q←bounding boxes of all edges in T;
+2:R-tree R←∅ ;
+3:while Qis not empty do
+4: Box r←dequeue Q;
+5: Search for a box r/primeinRthat intersects with r;
+6: ifthere is such r/primethen
+7: Delete r/primefrom R;
+8: Cancel the intersection between randr/prime;
+9: Enqueue newly generated edges to Q;
+10: else
+11: Insert rtoR;
+(a) (b)
+Fig. 7. L-shape edge ﬂipping. (a) Input. (b) Output.
+(a) (b) (c) (d)
+Fig. 8. Z-shape edge ﬂipping by iterative L-shape ﬂipping. (a) Input. (b) First
+L-shape ﬂipping. (c) Second L-shape ﬂipping (i.e., a Z-shape ﬂipping).(d) Removing redundant Steiner vertex.
+(a) (b)
+Fig. 9. (Canonical) UES. (a) Input. (b) Output.
+Figs. 7 and 8 show. Ho et al. [13] proposed a dynamic pro-
+gramming for edge ﬂipping. The method is linear-time if thevertex degree is bounded, and generates optimal wirelength ifonly edge overlapping around a vertex is counted. We applythis technique. In SALT, the maximum vertex degree is thesum of that in FLUTE (four, according to [8]) and CL (four,considering the root), as an SALT Tis the union of a FLUTE
+forest Fand a CL RSMA T
+B. Therefore, the vertex degree
+is bounded ( ≤4+4=8) and guarantees the O(n)time. In
+our implementation, the optimal L-shape ﬂipping is adopted,since the constant in the time complexity of the optimal Z-shape ﬂipping is quite large. The Z-shape ﬂipping can beachieved by iterative L-shape ﬂipping, which is demonstratedby Fig. 8.
+C. U-Shape Edge Shifting
+The UES is proposed by Boese et al. [42]. It is beneﬁcial
+not only to wirelength and path lengths but also to Elmoredelay. An example is in Fig. 9, where the edge v
+2v3is shifted
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 8 ---
+1224 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+(a) (b) (c) (d)
+Fig. 10. LEF may make the edge intersection shrank or even disappeared.
+(a) Case where edge v1v2intersects with edge v3v4. (b) Another case where
+edge v1v2intersects with edge v3v4. (c) After L-shape edge ﬂipping on (a),
+the edge intersection shrinks. (d) After L-shape edge ﬂipping on (b), the edge
+intersection disappears.
+(a) (b) (c) (d)
+Fig. 11. General UES. (a) Input. (b) LEF. (c) Canonical UES. (d) Removing
+redundant Steiner vertex.
+tov/prime
+2v/prime3. UES can be performed during a tree traversal. It takes
+O(n)time due to the bounded vertex degree in SALT.
+D. Order of Safe Reﬁnement Techniques
+In our implementation, the three SR techniques are per-
+formed in the following order: 1) IEC; 2) LEF; and 3) UES.It is based on two considerations.
+First, among the three SR methods, IEC changes topologies
+more globally and signiﬁcantly, while the other two meth-ods work on topologically neighbored edges only. Meanwhile,the other two methods may inﬂuence the solution space ofIEC. For example in Fig. 10, after LEF, the previous edgeintersection may shrink [Fig. 10(b)] or disappear [Fig. 10(d)],which means less or even missed improvement.
+Second, a general UES can be decomposed into LEF and
+a canonical UES (Fig. 11). In a canonical U-shape path, themiddle edge (e.g., edge v
+2v3of path v1v2v3v4in Fig. 9) is
+strictly horizontal or vertical. Therefore, conducting LEF ﬁrstavoids handling the many corner cases and thus eases theimplementation of general UES.
+V. S
+HALLOWNESS -CONSTRAINED EDGE SUBSTITUTION
+Compared with SR, shallowness-constrained edge substitu-
+tion (SCES) is more aggressive in wirelength minimization. Itallows slight path length degradation but make it under controlby constraining the shallowness.
+Edge substitution is an effective technique for constructing
+RSMT [16], [17], where a target vertex (e.g., v
+iin Fig. 12)
+is considered for connecting to a nearby candidate edge (vjv/prime
+j
+in Fig. 12). The idea can be brought to SLTs, but the con-
+sideration in shallowness besides lightness poses a great limiton the solution space. To minimize wirelength in RSMT con-struction, it simply requires removing the longest edge alongthe circle formed by the new edge. But this could incur hugeinﬂuence on the path lengths. Because not only can the pathlengths of many vertices be degraded (if a vertex has longerpath to the root, all its descendants suffer), but also the direc-tions of edges may be reversed. SCES is thus proposed. Here,(a) (b) (c)
+Fig. 12. SCES. (a) Before SCES, viis the target vertex with v/prime
+ibeing its
+parent, while vjv/prime
+jis the candidate edge. (b) v/prime/prime
+iis the closest point to viwithin
+the bounding box of edge vjv/prime
+j. (c) After SCES, edge viv/prime
+iis substituted by
+edges viv/prime/prime
+i,vjv/prime/prime
+i,a n d v/prime/prime
+iv/primej.
+Algorithm 6 SCES
+Require: Tree T(V,E);
+Ensure: Reﬁned tree T/prime;
+1:Compute slack(T(v))forv∈V(by two tree traversals);
+2:Query candidate edges for V(by nearest neighbors or R-tree);
+3:forvi∈Vdo
+4: Best edge index k←null
+5: Best wirelength change /Delta1WL∗←0
+6: foreach candidate edge vjv/prime
+jofvido
+7: Continue if vj∈T(vi);
+8: v/prime/prime
+i←closest point to viin the bounding box of vjv/prime
+j;
+9: Wirelength change /Delta1WL←dG(vi,v/prime/prime
+i)−dG(vi,v/prime
+i);
+10: Path length change /Delta1PL←dT(r,v/prime
+j)+dG(v/prime
+j,vi)−
+dT(r,v/prime
+j);
+11: if/Delta1WL</Delta1WL∗and/Delta1PL<slack(T(vi))then
+12: /Delta1WL∗←/Delta1WL;
+13: k←j;
+14: if/Delta1WL∗<0then
+15: Disconnect viv/prime
+i, connect viv/prime/prime
+i,vkv/prime/prime
+iandv/prime/prime
+iv/prime
+k;
+16: Update slack(T(u))for vertex uinT(vi)and path to r;
+for a tree resulted by running SALT with /epsilon1, its shallowness α
+after SCES will be still under 1 +/epsilon1.
+In SCES, the substituted edge is restricted to be the
+parent edge of the target vertex only [e.g., edge viv/prime
+iin
+Fig. 12(b) and (c)] due to two reasons. First, reversing edgestends to cause detour and thus shallowness violation. Second,for each of the O(n)possible substituted edges along the cir-
+cle,O(n)vertices may have path lengths affected, leading to
+high computation cost for a single pair of target vertex andcandidate edge.
+Algorithm 6 shows the details of the proposed SCES. In
+order to efﬁciently check whether an edge substitution violatesshallowness constraint, path length d
+T(r,v)for each vertex v
+is precomputed by a preorder traversal. Slack slack (v)of each
+vertex vand slack (T(v))of the subtree T(v)rooted at vare
+then computed by a post-order traversal followed (line 1):
+slack(v)=(1+/epsilon1)·dG(r,v)−dT(r,v) (7)
+slack(T(v))=min
+u∈T(v)slack(u). (8)
+In this way, for a target vertex vi, if a candidate substitution
+increases its path length by /Delta1PL, its legality means /Delta1PL<
+slack(T(vi))(line 11). Among all the candidate edges of a
+vertex vi, the one that legally saves most wirelength will be
+connected to viby a Steiner point [ v/prime/prime
+iin Fig. 12(c)]. Note
+that a legal candidate edge vjv/prime
+jcannot be in T(vi)(line 7),
+which will otherwise make the tree disconnected. For a goodorder of visiting vertices (line 3), Algorithm 6 can be runtwice in different modes. The ﬁrst run calculates the wirelength
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 9 ---
+CHEN AND YOUNG: SALT: PROV ABLY GOOD ROUTING TOPOLOGY BY NOVEL SALT ALGORITHM 1225
+(a) (b)
+Fig. 13. Two ways to ﬁnd the candidate edges for SCES: (a) NN in each
+octant (marked by green) and (b) R-tree query by an Manhattan circle.
+(a) (b)
+(c) (d)
+Fig. 14. Insufﬁciency of SCES based on nearest neighbors. Assume that a
+small/epsilon1(e.g., 0.05) is used. (a) Input tree. (b) Only SCES that can be achieved
+by considering nearest neighbors. (c) SCES achieved by using R-tree. (d) Finalresult of iterative SCES.
+improvement under the input topology T, while the second
+processes the edge substitutions in the order of descendingimprovement and commits those that are still legal.
+Now the only problem left is how to efﬁciently identify can-
+didate edges (line 2). The ﬁrst way is to exploit the geometricalproximity information embedded in the spanning graph [12],
+similar to what Zhou [17] does for RSMT. That is, considerthe edges connected to the nearest neighbor (NN) vertex of thetarget vertex in each octant [Fig. 13(a)]. Therefore, candidateedges are in a total number of O(n)and can be obtained in
+O(nlogn)time [17].
+The second way adopts an R-tree [41], which stores the
+bounding boxes of all the edges. For a target vertex v
+iwith
+parent v/prime
+i, we query candidate edges by the Manhattan circle
+centered at viand with a radius of dG(vi,v/prime
+i)[Fig. 13(b)]. Here,
+an edge outside the Manhattan circle is unable to save wire-length. Compared with using nearest neighbors, querying byR-tree has two strengths. First, it never misses any candidatethat can reduce wirelength. Meanwhile, a “good” candidateedge may be blocked by other vertices in the spanning graph.For example, for the tree in Fig. 14(b), SCES that connects tar-get vertex v
+1to candidate edge v4v5can lead to an improved
+tree [Fig. 14(c)]. Note that connecting v1to edge v3v4also
+reduces wirelength, but it causes detour and may violate theshallowness constraint for the path from v
+1to the root. Here,
+the method of nearest neighbors cannot identify edge v4v5as
+a candidate for v1because v4is blocked by v3in the span-
+ning graph. With the help of R-tree query, the candidate edgev
+4v5, however, can be easily obtained. Second, R-tree usually
+results fewer candidate edges and saves runtime, especiallyfor vertex with shorter parent edge (recall Fig. 13). Therefore,TABLE VI
+ICCAD 2015 B ENCHMARK STATISTICS
+R-tree-based SCES is used in our default ﬂow. Besides, it can
+be iterated to accumulate wirelength improvement [Fig. 14(d)].
+Besides [16] and [17], SCES also recalls the detour-aware
+Steinerization (DAS) in PD-II [5]. DAS also restricts the sub-stituted edge to the parent edge of the target vertex. However,SCES and DAS have twofold differences. First, DAS usesnearest neighbors to identify candidate edges. Even thoughthe NN graph in DAS is not exactly the spanning graph, italso suffers from the two aforementioned problems. Second,it only constrains the path length degradation on the targetvertex v
+i, without considering its impact to the downstream
+vertices [i.e., dT(r,vi)≤0.5·max u∈VdT(r,u)instead of our
+/Delta1PL≤slack(T(vi))]. That is, the path length of a vertex
+may be degraded several times due to its ancestors withoutconstraint on such accumulation.
+SCES is performed after SR due to two reasons. First, SR
+mostly reduces path length and never degrades path length,which slacks the shallowness constraint for SCES. Second,SCES by R-tree is a generalization of IEC and L-/Z-shapeedge substitution. It explores a larger solution space but alsorequires more runtime. Conducting SR ﬁrst will trigger SCESfewer times and save the total runtime.
+VI. E
+XPERIMENTAL RESULTS
+We implement SALT as well as ES [2], CL [24],
+ABP/BRBC [28], [29], KRY [30], PD [32], and Bonn [37]algorithms in C++, while the source code of FLUTE [19] isobtained from the authors. For a low-degree net, the idea ofFLUTE has been extended to generate all the RSMTs insteadof just one [43]. Among all the RMSTs, the shallowest onecan be selected to serve as a better reference. We obtain thelook-up table ﬁles from the authors. Moreover, the results ofPD-II [5]
+3are provided by the authors.
+Benchmarks of the ICCAD 2015 Contest [44] are used
+for a comprehensive evaluation and comparison. The bench-mark statistics are shown in Table VI. By ignoring 2-pin and3-pin nets, which are trivial, the batch test covers around 1.3million nets in total. Experiments are performed on a 64-bitLinux workstation with Intel Xeon 3.4 GHz CPU and 32 GBmemory. A single thread is used for simplicity, in spite thatdifferent nets can be routed with SALT in parallel.
+3Here, PD-II denotes the complete ﬂow in [5]. It is the PD construc-
+tion followed by the spanning tree reﬁnement, Steinerization, the Steiner treereﬁnement, and a meta-heuristic. The meta-heuristic runs FLUTE in parallel.If FLUTE is better in both wirelength and path lengths, it is output. In the
+original paper, PD-II stands for PD with spanning tree reﬁnement.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 10 ---
+1226 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+(a) (b) (c)
+(d) (e) (f)
+Fig. 15. Effectiveness of post processing shown by shallowness–lightness and delay-lightness tradeoff on nets of various scales. (a) Shallowness– lightness
+on nets with 4–7 pins. (b) Shallowness–lightness on nets with 8–15 pins. (c) Shallowness–lightness on nets with 16–31 pins. (d) Shallowness–lightne ss on
+nets with 32+ pins. (e) Shallowness–lightness on all nets. (f) Delay-lightness on all nets.
+In the batch test, /epsilon1is set to 20 values ranging from 0 to
+73.895 (mainly a geometric sequence 0 .05×1.5i) to cover the
+variation of different methods. The lightness metric is changedtoβ
+/prime=[w(T)/w(FLUTE )] (instead of β=[w(T)/w(MST)]),
+where FLUTE serves as a tighter baseline than MST. Besides,a normalized Elmore delay metric γ, which assumes uniform
+unit-length capacitance and resistance, is also used. For eachrouting tree, delay γis the longest Elmore delay among all
+source-sink paths, which is then normalized by a delay lowerbound using the method in [37]. For each method and each /epsilon1,
+we average the scores over all the nets.
+A. Effectivenss of Post Processing
+Table VII and Fig. 15 show the effectiveness of our post-
+processing techniques, SR and SCES. The contributions ofthe three SR techniques, IEC, LEF, and UES, are all shown.Performance of both implementation of SCES, by NN and byR-tree, is also presented.
+As Table VII shows, SR simultaneously improves α,β
+/prime,
+andγfor every /epsilon1. Meanwhile, for a given tree, SCES gives
+large improvement on lightness by possibly slightly sacriﬁcingshallowness (and delay). For example, when /epsilon1=0.05, “SR +
+SCES by R-tree” reduces the lightness of SR by 4.8% (from1.0897 to 1.0376), with shallowness only increased by 0.14%(from 1.0062 to 1.0076). In general, it is obvious from Fig. 15that the Pareto frontiers are pushed toward the origin by bothSR and SCES. Regarding the two kinds of implementation ofSCES, R-tree achieves larger wirelength savings than NN dueto its more comprehensive scope.Fig. 16. Runtime breakdown of SALT with post processing.
+(a) (b) (c) (d)
+Fig. 17. Sample runs of various algorithms ( /epsilon1=1). (a) ABP/BRBC (shal-
+lowness α=2.24 and lightness β/prime=1.51). (b) KRY ( α=1.43,β/prime=1.22).
+(c) PD ( α=1.11,β/prime=1.30). (d) Bonn ( α=1.22,β/prime=1.87).
+For nets with various pin numbers, the shallowness and
+lightness gaps between RSMA and RSMT are enlarged asnet scales increase [see Fig. 15(a)–(d)]. SALT with “SR +
+SCES by R-tree,” however, can always deliver a smoothtradeoff between RSMA and RSMT. For low-degree nets,the shallowest RSMT achieves much better αthan FLUTE
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 11 ---
+CHEN AND YOUNG: SALT: PROV ABLY GOOD ROUTING TOPOLOGY BY NOVEL SALT ALGORITHM 1227
+TABLE VII
+EFFECTIVENESS OF POST PROCESSING
+(a) (b)
+Fig. 18. Comparing SALT with other routing tree construction methods. (a) Tradeoff between shallowness and lightness. (b) Tradeoff between delay an d
+lightness.
+by enumerating all RSMTs [Fig. 15(a)]. However, after post
+processing, SALT obtains almost the same αeven when
+β/primeis the minimum. Note that this is achieved without the
+time-consuming enumeration.
+Fig. 15(e) and (f) summarize the shallowness–lightness and
+delay-lightness tradeoff for all nets. Note that as lightness β
+increases, delay γﬁrst decreases and then slightly goes up.
+The reason is that larger βcauses higher load capacitance for
+the driving cell and thus more cell delay.
+SALT is also very efﬁcient. The runtime breakdown is
+shown in Fig. 16. An O(nlogn)runtime growth (with respect
+to net scales) can be observed. Moreover, for the 1.3 millionnets in the ICCAD 2015 benchmark, SALT with post pro-cessing spends 0.0654 ms for each net on average. That is, itﬁnishes routing all the eight benchmarks in 1.42 min with asingle thread under an /epsilon1.
+B. Superiority Over Other Methods
+First of all, to give the readers some understanding of other
+routing tree construction methods, sample runs on the exam-ple net are shown in Fig. 17. Tradeoff parameter /epsilon1is set
+to 1. Recall that it implies a shallowness–lightness bound of(a) (b)
+Fig. 19. Comparing SALT with KRY on a 16-pin net of superblue1 .
+The tradeoff parameter /epsilon1leading to the smallest delay γis picked. (a) KRY
+(β/prime=1.572,γ=1.292). (b) SALT ( β/prime=1.098,γ=1.994).
+(1+2/epsilon1,1+[2//epsilon1])for ABP and (1+/epsilon1,1+[2//epsilon1])for KRY . In
+PD, it means shallowness α≤1+/epsilon1. In Bonn, which targets the
+Elmore delay, the total tree capacitance is at most 1 +[2//epsilon1]
+times the minimum (i.e., lightness bound ¯β=1+[2//epsilon1]i f
+pin capacitances are ignorable), while wire delay is at most afactor of (1+/epsilon1)
+2compared to a lower bound.
+Compared with all the other methods (including ABP, KRY ,
+ES, Bonn, PD, and PD-II), SALT shows superior performance,which mostly leads to both smaller wirelength and shorter pathlengths. The average situation is illustrated by Fig. 18(a). It can
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 12 ---
+1228 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+(a) (b)
+Fig. 20. Comparing SALT with PD-II on high-pin nets (# pins ≥32). (a) Tradeoff between shallowness and lightness. (b) Tradeoff between total path length
+and lightness.
+be clearly observed that our method has the best Pareto frontier
+between RSMT and RSMA.
+Fig. 18(b) illustrates the delay and lightness of different
+methods, where SALT still achieves a good tradeoff. ThoughKRY may obtain a slightly smaller delay, the wirelength costis actually signiﬁcant. Besides, the smaller Elmore delay thereis usually achieved by unnecessary long edges, which is muchless preferable than assigning the edge to a higher metal layeror buffering. For example in Fig. 19, the longest path of SALT(measured by Elmore delay) is the path from root rto pin v
+1.
+Comparing with that in KRY , r−v1path in SALT has the
+same path length but drives more capacitance load before ver-texv
+2. KRY reduces the delay by connecting v2tordirectly
+at the cost of wirelength. However, appropriate layer assign-ment or buffering on r−v
+2path will be more economical in
+practice.
+Lastly, we conduct a detailed comparison between SALT
+and PD-II, a closest competitor among all other methods.Alpert et al. [5] compare PD-II with the preliminary version
+of SALT [33], which is without SCES. They use two metricsto measure the path lengths. The ﬁrst is our shallowness met-ricα=max{[d
+T(r,v)/dG(r,v)]|v∈V}; the second is the total
+path length normalized by the total shortest-path distance, i.e.,([/summationtext
+v∈VdT(r,v)]/[/summationtext
+v∈VdG(r,v)]). There, PD-II wins SALT
+in some cases, especially for nets with 32+ pins. The exper-imental results of PD-II and SALT (with and without SCES)on nets with 32+ pins are shown in Fig. 20. As we can see, ifwithout SCES, SALT loses PD-II in total path length (whenlightness β
+/primeis around 1.05–1.10). However, with the help of
+SCES, SALT dominates PD-II. Regarding the shallowness–lightness tradeoff, SALT is always superior to PD-II, evenwithout SCES.
+VII. C
+ONCLUSION
+We describe a novel SALT construction method called
+SALT, which is efﬁcient and has the tightest bound over all thestate-of-the-art general-graph SLT algorithms. Applying SALTto Manhattan space leads a smooth tradeoff between RSMTand RSMA for VLSI routing. Cooperating with some post-processing techniques, it achieves superior tradeoff betweenpath length (or delay) and wirelength, compared to both
+(a) (b)
+Fig. 21. Decomposed edge cost c(Lk,Lk+1). (a) Balanced case.
+(b) Unbalanced case.
+classical and recent routing tree construction algorithms. A
+promising further work may be to integrate SALT into a com-plete routing optimization ﬂow. Another line of research is toconsider congestion when building the tree.
+A
+PPENDIX A
+PROOF OF LEMMA 2
+The proof is by induction. If zis a leaf, it is trivial by
+making vi=vj=z. We then assume that the statement holds
+for the two children zlandzrofz, and prove it for z.
+Suppose ﬁrst that |b(zl,zr)|≤ s(zl,zr), i.e., w/prime(zzl)+
+w/prime(zzr)=s(zl,zr).L e t vi∈Leaves (zl)andvj∈Leaves (zr)be
+two vertices that achieve s(zl,zr)=dG(vi,vj)−(dT(zl,vi)+
+dT(zr,vj)).Therefore, dT(z,vi)+dT(z,vj)=w/prime(zzl)+
+dT(zl,vi)+w/prime(zzr)+dT(zr,vj)=s(zl,zr)+dT(zl,vi)+
+dT(zr,vj)=dG(vi,vj).
+Otherwise, |b(zl,zr)|>s(zl,zr). Suppose w.l.o.g. that
+w/prime(zzl)=0. By the induction hypothesis, there are vi,vj∈
+Leaves (zl)such that dT(zl,vi)+dT(zl,vj)=dG(vi,vj). Hence,
+dT(z,vi)+dT(z,vj)=dT(zl,vi)+dT(zl,vj)=dG(vi,vj).N o t e
+thatvi,vj∈Leaves (zl)⊂Leaves (z).
+APPENDIX B
+PROOF OF LEMMA 3
+We start by decomposing c(Lk,Lk+1). There are two cases,
+as Fig. 21 shows. First, suppose c(Lk,Lk+1)=s(Lk,Lk+1).
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 13 ---
+CHEN AND YOUNG: SALT: PROV ABLY GOOD ROUTING TOPOLOGY BY NOVEL SALT ALGORITHM 1229
+Letvi∈Leaves (Lk)andvj∈Leaves (Lk+1)be two vertices
+that achieve s(Lk,Lk+1). Therefore,
+c(Lk,Lk+1)=s(Lk,Lk+1)
+=dG/parenleftbig
+vi,vj/parenrightbig
+−/parenleftbig
+dT(Lk,vi)+dT/parenleftbig
+Lk+1,vj/parenrightbig/parenrightbig
+≤dG/parenleftbig
+vi,vl(Lk)/parenrightbig
+−dT(Lk,vi)/bracehtipupleft /bracehtipdownright/bracehtipdownleft /bracehtipupright
+within T(Lk)+W(l(Lk),f(Lk+1))/bracehtipupleft /bracehtipdownright/bracehtipdownleft /bracehtipupright
+between T(Lk),T(Lk+1)
++dG/parenleftBig
+vf(Lk+1),vj/parenrightBig
+−dT/parenleftbig
+Lk+1,vj/parenrightbig
+/bracehtipupleft /bracehtipdownright/bracehtipdownleft /bracehtipupright
+within T(Lk+1)(9)
+where the last inequality holds due to triangle inequality.
+Second, c(Lk,Lk+1)=|b(Lk,Lk+1)|.I fb(Lk,Lk+1)≥0, by
+Lemma 1, ∀vp∈Leaves (Lk),∀vq∈Leaves (Lk+1)
+c(Lk,Lk+1)=b(Lk,Lk+1)=t(Lk)−t(Lk+1)
+=/parenleftbig
+dG/parenleftbig
+r,vp/parenrightbig
+−dT/parenleftbig
+Lk,vp/parenrightbig/parenrightbig
+−/parenleftbig
+dG/parenleftbig
+r,vq/parenrightbig
+−dT/parenleftbig
+Lk+1,vq/parenrightbig/parenrightbig
+≤dG/parenleftbig
+vp,vq/parenrightbig
+−dT/parenleftbig
+Lk,vp/parenrightbig
++dT/parenleftbig
+Lk+1,vq/parenrightbig
+≤dG/parenleftbig
+vp,vl(Lk)/parenrightbig
+−dT/parenleftbig
+Lk,vp/parenrightbig
+/bracehtipupleft /bracehtipdownright/bracehtipdownleft /bracehtipupright
+within T(Lk)+W(l(Lk),f(Lk+1))/bracehtipupleft /bracehtipdownright/bracehtipdownleft /bracehtipupright
+between T(Lk),T(Lk+1)
++dG/parenleftBig
+vf(Lk+1),vq/parenrightBig
++dT/parenleftbig
+Lk+1,vq/parenrightbig
+/bracehtipupleft /bracehtipdownright/bracehtipdownleft /bracehtipupright
+within T(Lk+1). (10)
+Ifb(Lk,Lk+1)<0, the result is symmetric. Therefore, the part
+decomposed from c(Lk,Lk+1)into T(Lk)is
+Cr(Lk)
+=⎧
+⎪⎨
+⎪⎩dG/parenleftbig
+vi,vl(Lk)/parenrightbig
+−dT(Lk,vi),c(Lk,Lk+1)=s(Lk,Lk+1)
+dG/parenleftbig
+vp,vl(Lk)/parenrightbig
+−dT/parenleftbig
+Lk,vp/parenrightbig
+,c(Lk,Lk+1)=b(Lk,Lk+1)
+dG/parenleftbig
+vq,vl(Lk)/parenrightbig
++dT/parenleftbig
+Lk,vq/parenrightbig
+,c(Lk,Lk+1)=−b(Lk,Lk+1)
+(11)
+where indices iis ﬁxed while pandqare ﬂexible. Meanwhile,
+there is Cl(Lk), which is decomposed from c(Lk−1,Lk)and can
+be calculated similarly. The weight sum within T(Lk)is then
+C(Lk)=Cl(Lk)+Cr(Lk).
+We will prove C(Lk)≤W(f(Lk),l(Lk)), which has three
+cases.
+Case 1: C l(Lk)and Cr(Lk)both contain minus. Then
+C(Lk)=dG(vf(Lk),vj)−dT(Lk,vj)+dG(vi,vl(Lk))−dT(Lk,vi).
+When j≤i, it is obvious. Otherwise, since dT(Lk,vj)+
+dT(Lk,vi)≥dT(vi,vj)≥dG(vi,vj)
+C(Lk)≤dG/parenleftbig
+vf(Lk),vj/parenrightbig
++dG/parenleftbig
+vi,vl(Lk)/parenrightbig
+−dG/parenleftbig
+vi,vj/parenrightbig
+≤dG/parenleftbig
+vf(Lk),vi/parenrightbig
++dG/parenleftbig
+vi,vj/parenrightbig/parenrightbig
++dG/parenleftbig
+vi,vl(Lk)/parenrightbig
+≤W(f(Lk),l(Lk)). (12)
+Case 2: Only one of Cl(Lk)and Cr(Lk)contains
+minus. Suppose w.l.o.g. that Cl(Lk)does, then C(Lk)=
+dG(vf(Lk),vq)+dT(Lk,vq)+dG(vi,vl(Lk))−dT(Lk,vi).B y
+setting q=i
+C(Lk)=dG/parenleftbig
+vf(Lk),vi/parenrightbig
++dG/parenleftbig
+vi,vl(Lk)/parenrightbig
+≤W(f(Lk),l(Lk)).
+(13)
+Case 3: Neither of Cl(Lk)and Cr(Lk)contains minus.
+That is, C(Lk)=dG(vf(Lk),vq)+dT(Lk,vq)+dG(vp,vl(Lk))+dT(Lk,vp). By Lemma 2, there exist f(Lk)≤q≤p≤l(Lk)
+such that
+C(Lk)=dG/parenleftbig
+vf(Lk),vq/parenrightbig
++dG/parenleftbig
+vq,vp/parenrightbig
++dG/parenleftbig
+vp,vl(Lk)/parenrightbig
+≤W(f(Lk),l(Lk)). (14)
+By (9), (10), and C(Lk)≤W(f(Lk),l(Lk)), the proof is
+done.
+APPENDIX C
+PROOF OF LEMMA 5
+First, nis assumed to be the power of 2. Indeed, we can
+duplicate rinto 2⌈logn⌉−nnew vertices if it is not. Besides, if
+⌈logθ⌉≥logn, it is trivial by Theorem 2. Hence, we assume
+that⌈logθ⌉<logn.
+LetE/prime
+i⊆E/primedenote the set of edges added during the ith
+iteration (1 ≤i≤logn),W/prime
+idenote/summationtext
+e∈E/prime
+iw/prime(e),L e a v e s (e)
+denote the set of leaf vertices in the downstream from an edge
+e. Since Tis SPT and |Leaves (e)|=2i−1fore∈E/prime
+i
+/summationdisplay
+v∈V\{r}dG(r,v)=/summationdisplay
+v∈V\{r}dT(r,v)=logn/summationdisplay
+i=1/summationdisplay
+e∈Ei|Leaves (e)|w/prime(e)
+=logn/summationdisplay
+i=12i−1·W/prime
+i≥logn/summationdisplay
+i=⌈logθ⌉+12i−1·W/prime
+i≥θlogn/summationdisplay
+i=⌈logθ⌉+1W/prime
+i.
+(15)
+Therefore,/summationtextlogn
+i=⌈logθ⌉+1W/prime
+i≤ηsince/summationtext
+v∈V\{r}dG(r,v)≤θ·η.
+Together with Lemma 4
+w(T)=logn/summationdisplay
+i=1W/prime
+i=⌈logθ⌉/summationdisplay
+i=1W/prime
+i+logn/summationdisplay
+i=⌈logθ⌉+1W/prime
+i
+≤⌈logθ⌉·w(MST(G))+η. (16)
+ACKNOWLEDGMENT
+The authors would like to thank Dr. K. Han,
+Dr. W.-K. Chow, and the other authors of PD-II [5] forproviding their detailed results and helpful discussions. Theywould also like to thank Prof. S. Held for his constructivecomments on the preliminary version of this paper.
+R
+EFERENCES
+[1] M. Elkin and S. Solomon, “Steiner shallow-light trees are exponentially
+lighter than spanning ones,” in Proc. IEEE Symp. Found. Comput. Sci. ,
+2011, pp. 373–382.
+[2] M. Elkin and S. Solomon, “Steiner shallow-light trees are exponen-
+tially lighter than spanning ones,” SIAM J. Comput. , vol. 44, no. 4,
+pp. 996–1025, 2015.
+[3] I. L. Markov, “Limits on fundamental limits to computation,” Nature ,
+vol. 512, no. 7513, pp. 147–154, 2014.
+[4] H. Esmaeilzadeh, E. Blem, R. S. Amant, K. Sankaralingam, and
+D. Burger, “Power challenges may end the multicore era,” Commun.
+ACM , vol. 56, no. 2, pp. 93–102, 2013.
+[5] C. J. Alpert et al. , “Prim-Dijkstra revisited: Achieving superior timing-
+driven routing trees,” in Proc. ACM Int. Symp. Phys. Design , 2018,
+pp. 10–17.
+[6] J. Cong, L. He, C.-K. Koh, and P. H. Madden, “Performance
+optimization of VLSI interconnect layout,” Integr. VLSI J. , vol. 21,
+nos. 1–2, pp. 1–94, 1996.
+[7] T. H. Cormen, C. E. Leiserson, R. L. Rivest, and C. Stein, Introduction
+to Algorithms . Cambridge, MA, USA: MIT Press, 2009.
+[8] M. Hanan, “On Steiner’s problem with rectilinear distance,” SIAM J.
+Appl. Math. , vol. 14, no. 2, pp. 255–265, 1966.
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 
+
+--- PAGE 14 ---
+1230 IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 39, NO. 6, JUNE 2020
+[9] M. R. Garey and D. S. Johnson, “The rectilinear Steiner tree problem is
+NP-complete,” SIAM J. Appl. Math. , vol. 32, no. 4, pp. 826–834, 1977.
+[10] D. M. Warme, P. Winter, and M. Zachariasen, “Exact algorithms for
+plane Steiner tree problems: A computational study,” in Advances in
+Steiner Trees . Boston, MA, USA: Springer, 2000, pp. 81–116.
+[11] F. K. Hwang, “On Steiner minimal trees with rectilinear distance,” SIAM
+J. Appl. Math. , vol. 30, no. 1, pp. 104–114, 1976.
+[12] H. Zhou, N. Shenoy, and W. Nicholls, “Efﬁcient minimum spanning tree
+construction without delaunay triangulation,” Inf. Process. Lett. , vol. 81,
+no. 5, pp. 271–276, 2002.
+[13] J.-M. Ho, G. Vijayan, and C.-K. Wong, “New algorithms for the recti-
+linear Steiner tree problem,” IEEE Trans. Comput.-Aided Design Integr.
+Circuits Syst. , vol. 9, no. 2, pp. 185–193, Feb. 1990.
+[14] A. B. Kahng and G. Robins, “A new class of iterative Steiner tree heuris-
+tics with good performance,” IEEE Trans. Comput.-Aided Design Integr.
+Circuits Syst. , vol. 11, no. 7, pp. 893–902, Jul. 1992.
+[15] J. Grifﬁth, G. Robins, J. S. Salowe, and T. Zhang, “Closing
+the gap: Near-optimal Steiner trees in polynomial time,” IEEE
+Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 13, no. 11,
+pp. 1351–1365, Nov. 1994.
+[16] M. Borah, R. M. Owens, and M. J. Irwin, “An edge-based heuristic
+for Steiner routing,” IEEE Trans. Comput.-Aided Design Integr. Circuits
+Syst., vol. 13, no. 12, pp. 1563–1568, Dec. 1994.
+[17] H. Zhou, “Efﬁcient Steiner tree construction based on spanning graphs,”
+IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 23, no. 5,
+pp. 704–710, May 2004.
+[18] A. B. Kahng, I. I. M ˘andoiu, and A. Z. Zelikovsky, “Highly scalable algo-
+rithms for rectilinear and octilinear Steiner trees,” in Proc. IEEE/ACM
+Asia South Pac. Design Autom. Conf. , 2003, pp. 827–833.
+[19] C. Chu and Y .-C. Wong, “FLUTE: Fast lookup table based rectilin-
+ear Steiner minimal tree algorithm for VLSI design,” IEEE Trans.
+Comput.-Aided Design Integr. Circuits Syst. , vol. 27, no. 1, pp. 70–83,
+Jan. 2008.
+[20] W. Shi and C. Su, “The rectilinear Steiner arborescence problem is
+NP-complete,” SIAM J. Comput. , vol. 35, no. 3, pp. 729–740, 2005.
+[21] L. Nastansky, S. M. Selkow, and N. F. Stewart, “Cost-minimal trees
+in directed acyclic graphs,” Math. Methods Oper. Res. , vol. 18, no. 1,
+pp. 59–67, 1974.
+[22] J. Cong, A. B. Kahng, and K.-S. Leung, “Efﬁcient algorithms for the
+minimum shortest path Steiner arborescence problem with applicationsto VLSI physical design,” IEEE Trans. Comput.-Aided Design Integr.
+Circuits Syst. , vol. 17, no. 1, pp. 24–39, Jan. 1998.
+[23] S. K. Rao, P. Sadayappan, F. K. Hwang, and P. W. Shor, “The rec-
+tilinear Steiner arborescence problem,” Algorithmica , vol. 7, nos. 1–6,
+pp. 277–288, 1992.
+[24] J. Córdova and Y .-H. Lee, “A heuristic algorithm for the rectilinear
+Steiner arborescence problem,” Dept. Comput. Inf. Sci., Univ. Florida,
+Gainesville, FL, USA, Rep. TR-94-025, 1994.
+[25] J. Cong, K.-S. Leung, and D. Zhou, “Performance-driven interconnect
+design based on distributed RC delay model,” in Proc. ACM/IEEE
+Design Autom. Conf. , 1993, pp. 606–611.
+[26] M. J. Alexander and G. Robins, “New performance-driven FPGA routing
+algorithms,” IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. ,
+vol. 15, no. 12, pp. 1505–1517, Dec. 1996.
+[27] M. Pan, C. Chu, and P. Patra, “A novel performance-driven topology
+design algorithm,” in Proc. IEEE/ACM Asia South Pac. Design Autom.
+Conf. , 2007, pp. 244–249.
+[28] B. Awerbuch, A. Baratz, and D. Peleg, “Efﬁcient broadcast and light-
+weight spanners,” Dept. Appl. Math. Comput. Sci., Weizmann Inst. Sci.,Rehovot, Israel, Rep. CS92-22, 1992.
+[29] J. Cong, A. B. Kahng, G. Robins, M. Sarrafzadeh, and C.-K. Wong,
+“Provably good performance-driven global routing,” IEEE Trans.
+Comput.-Aided Design Integr. Circuits Syst. , vol. 11, no. 6, pp. 739–752,
+Jun. 1992.
+[30] S. Khuller, B. Raghavachari, and N. Young, “Balancing minimum
+spanning trees and shortest-path trees,” Algorithmica , vol. 14, no. 4,
+pp. 305–321, 1995.
+[31] S. Held and D. Rotter, “Shallow-light Steiner arborescences with ver-
+tex delays,” in Proc. Int. Conf. Integer Program. Comb. Optim. , 2013,
+pp. 229–241.
+[32] C. J. Alpert, T. Hu, J. Huang, A. B. Kahng, and D. Karger, “Prim-
+Dijkstra tradeoffs for improved performance-driven routing tree design,”
+IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 14, no. 7,
+pp. 890–896, Jul. 1995.
+[33] G. Chen, P. Tu, and E. F. Young, “SALT: Provably good routing topology
+by a novel Steiner shallow-light tree algorithm,” in Proc. IEEE/ACM Int.
+Conf. Comput.-Aided Design , 2017, pp. 569–576.[34] C. Bartoschek, S. Held, J. Maßberg, D. Rautenbach, and J. Vygen, “The
+repeater tree construction problem,” Inf. Process. Lett. , vol. 110, no. 24,
+pp. 1079–1083, 2010.
+[35] S. Held and B. Rockel, “Exact algorithms for delay-bounded Steiner
+arborescences,” in Proc. ACM/IEEE Design Autom. Conf. , 2018, p. 44.
+[36] R. Scheifele, “RC-aware global routing,” in Proc. IEEE/ACM Int. Conf.
+Comput.-Aided Design , 2016, p. 21.
+[37] R. Scheifele, “Steiner trees with bounded RC-delay,” Algorithmica ,
+vol. 78, no. 1, pp. 86–109, 2017.
+[38] S. Held et al. , “Global routing with timing constraints,” IEEE Trans.
+Comput.-Aided Design Integr. Circuits Syst. , vol. 37, no. 2, pp. 406–419,
+Feb. 2018.
+[39] S. Solomon, “Euclidean Steiner shallow-light trees,” in Proc. Int. Symp.
+Comput. Geometry , 2014, p. 454.
+[40] S. Solomon, “Euclidean Steiner shallow-light trees,” J. Comput.
+Geometry , vol. 6, no. 2, pp. 113–139, 2015.
+[41] A. Guttman, “R-trees: A dynamic index structure for spatial searching,”
+inProc. ACM SIGMOD Conf. , 1984, pp. 47–57.
+[42] K. D. Boese, A. B. Kahng, and G. Robins, “High-performance routing
+trees with identiﬁed critical sinks,” in Proc. ACM/IEEE Design Autom.
+Conf. , 1993, pp. 182–187.
+[43] S.-E. D. Lin and D. H. Kim, “Construction of all rectilinear Steiner
+minimum trees on the Hanan grid,” in Proc. ACM Int. Symp. Phys.
+Design , 2018, pp. 18–25.
+[44] M.-C. Kim, J. Hu, J. Li, and N. Viswanathan, “ICCAD-2015 CAD con-
+test in incremental timing-driven placement and benchmark suite,” inProc. IEEE/ACM Int. Conf. Comput.-Aided Design , 2015, pp. 921–926.
+Gengjie Chen received the B.Sc. degree from
+the Department of Electronic and Communication
+Engineering, Sun Yat-sen University, Guangzhou,China, in 2015. He is currently pursuing the Ph.D.degree with the Department of Computer Science
+and Engineering, Chinese University of Hong Kong,
+Hong Kong.
+His current research interests include combinato-
+rial optimization, numerical optimization, and elec-
+tronic design automation.
+Mr. Chen was a recipient of First Place at the
+ACM SIGDA Student Research Competition in 2018, the Best Paper Award atICCAD 2017, the Hong Kong Ph.D. Fellowship in 2015, and six ICCAD/ISPD
+Contest Awards.
+Evangeline F. Y. Young received the B.Sc. degree
+in computer science from the Chinese University of
+Hong Kong (CUHK), Hong Kong, and the Ph.D.
+degree from the University of Texas at Austin,Austin, TX, USA, in 1999.
+She is currently a Professor with the Department
+of Computer Science and Engineering, CUHK.
+She researches actively on ﬂoorplanning, place-ment, routing, DFM, and EDA on physical designin general. Her current research interests include
+optimization, algorithms, and very large scale
+integration CAD.
+Dr. Young was a recipient of the Best Paper Awards from ICCAD 2017,
+ISPD 2017, SLIP 2017, and FCCM 2018, and several championships and
+prizes in renowned EDA contests, including the 2018, 2016, 2015, 2013,and 2012 CAD Contests at ICCAD, DAC 2012, and ISPD 2018, 2017,2016, 2015, 2011, and 2010 with her research group. She has served on
+the organization committees of ISPD, ARC, and FPT and on the pro-
+gram committees of conferences, including DAC, ICCAD, ISPD, ASP-DAC,SLIP, DATE, and GLSVLSI. She also served on the editorial boards ofthe IEEE T
+RANSACTIONS ON COMPUTER -AIDED DESIGN OF INTEGRATED
+CIRCUITS AND SYSTEMS ,A C MT O D A E S ,a n d Integration, the VLSI Journal .
+Authorized licensed use limited to: Chinese University of Hong Kong. Downloaded on May 24,2020 at 02:12:28 UTC from IEEE Xplore.  Restrictions apply. 

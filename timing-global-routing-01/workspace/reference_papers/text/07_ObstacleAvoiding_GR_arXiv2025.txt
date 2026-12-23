@@ -1,0 +1,1095 @@
+--- PAGE 1 ---
+A HIGHEFFICIENT ANDSCALABLEOBSTACLE-AVOIDINGVLSI
+GLOBALROUTINGFLOW
+Junhao Guo
+School of Integrated Circuits
+Sun Yat-sen University
+guojh73@mail2.sysu.edu.cnHongxin Kong
+Advanced Micro Devices, Inc.
+hongxink@amd.comLang Feng∗
+School of Integrated Circuits
+Sun Yat-sen University
+fenglang3@mail.sysu.edu.cn
+September 9, 2025
+ABSTRACT
+Routing is a crucial step in the VLSI design flow. With advancements in manufacturing technology,
+more constraints have emerged in design rules, particularly regarding obstacles during routing, leading
+to increased routing complexity. Unfortunately, many global routers struggle to generate efficient
+obstacle-free solutions due to the lack of scalable obstacle-avoiding tree generation methods and
+the capability to handle modern designs with complex obstacles and nets. In this work, we propose
+an efficient obstacle-aware global routing flow for VLSI designs with obstacles. The flow includes
+a rule-based obstacle-avoiding rectilinear Steiner minimal tree (OARSMT) algorithm during the
+tree generation phase. This algorithm is both scalable and fast, providing tree topologies avoiding
+obstacles in the early stage globally. With its guidance, in the later stages, the OARSMT-guided and
+obstacle-aware sparse maze routing are proposed to further minimize obstacle violations and reduce
+overflow costs. Compared to previously advanced methods on the benchmark with obstacles, our
+approach successfully eliminates obstacle violations and reduces wirelength and overflow cost, while
+sacrificing only a limited number of via counts and runtime overhead.
+KeywordsPhysical design, Global routing, Obstacle-avoiding rectilinear steiner minimal tree
+1 Introduction
+Routing is a crucial step in the back-end design of very large-scale integrated circuits (VLSI). It consists of two main
+phases: global routing and detailed routing. Global routing focuses on generating routing paths for every net to optimize
+performance and minimize violations as much as possible. In contrast, detailed routing addresses and resolves any
+violations after the global routing phase. The quality of global routing significantly impacts the workload of detailed
+routing and the overall performance of the circuit. Furthermore, improvements in global routing can often be achieved
+more easily with advanced algorithms. Consequently, both academia and industry have invested substantial efforts in
+developing fast, scalable, and robust global routing engines.
+As the number of cells and nets in modern designs has increased dramatically in advanced technology nodes, more
+complicated obstacles have emerged in global routing to accommodate more complex functionality requirements or to
+maintain consistency with earlier design phases. These obstacles may arise from various sources, including macro cells,
+intellectual property (IP) blocks, 3D packaging, pre-routed nets, power networks, etc. However, many global routers
+struggle to efficiently handle obstacle information and generate obstacle-free solutions at the global routing phase.
+High-efficiency obstacle-avoiding global routing has become more challenging and more necessary than ever before.
+Global routing typically involves several steps, including tree generation, initial routing, and rip-up and reroute phases.
+Traditional routers that lack specialized methods for avoiding obstacles typically generate rectilinear Steiner minimal
+trees (RSMTs) for nets, which can be quickly obtained using established algorithms like FLUTE [ 1]. Without full
+consideration of obstacles, numerous design-rule violations can occur in the solutions. Although these violations
+∗Corresponding authorarXiv:2503.07268v3  [cs.OH]  7 Sep 2025
+
+--- PAGE 2 ---
+APREPRINT- SEPTEMBER9, 2025
+can be addressed in later stages, with more time-consuming algorithms like maze routing, the overall efficiency and
+effectiveness of the routing process can become limited. To address the obstacle-avoiding RSMT (OARSMT) problem,
+recent research has introduced several algorithms for single-net solutions, such as complex graph algorithms, machine
+learning, etc. With more complex obstacle distributions, the complexity can significantly increase, especially for high
+fan-out nets. Additionally, the number of nets has also risen dramatically in modern designs. These factors result in
+scalability problems for most OARSMT algorithms in practicality when applied to large-scale cases in global routing.
+As a result, most previous research primarily concentrate on the tree generation phase and lack a comprehensive
+obstacle-avoiding global routing flow.
+In this article, we present an efficient and scalable obstacle-avoiding global routing flow using the proposed rule-based
+OARSMT algorithm for initial routing, along with OARSMT-guided and obstacle-aware sparse maze routing for
+the rip-up and reroute process. These methods successfully generate valid solutions under different distributions of
+obstacles in large designs, demonstrating high efficiency. The main contributions of this article are as follows:
+•We propose a global routing flow using the proposed rule-based OARSMT algorithm to avoid obstacle
+violations at the early stage. This is followed by two obstacle-aware rip-up and reroute approaches that
+ultimately generate obstacle-free solutions for all nets.
+•We propose a rule-based OARSMT algorithm that utilizes multiple rule-based schemes to enhance the results
+from FLUTE and operates very quickly. With its high scalability, it can address most obstacle violations for
+all nets in a complete design during tree generation.
+•An OARSMT-guided sparse maze routing is proposed, which is guided by the OARSMT structure generated
+in the initial routing. This significantly decreases obstacle violations and overflow during rip-up and reroute
+processes. Additionally, an obstacle-aware sparse maze routing technique is introduced to manage particularly
+hard-to-route nets.
+•The proposed obstacle-avoiding global routing eliminates obstacle violations while achieving a 1.96% improve-
+ment in wirelength and a 28.06% reduction in overflow cost on ISPD24 benchmarks with various obstacles,
+with limited via count and runtime overhead, demonstrating high efficiency. Furthermore, the proposed
+OARSMT algorithm achieves significant speedups of ∼10x-2700x and ∼150x-5800x runtime compared to
+previously advanced OARSMT algorithms on randomized testcases and standard OARSMT benchmarks,
+respectively, with minimal wirelength overhead.
+The remaining of this article is organized as follows: In Section II, a brief background and formulation on global routing
+and OARSMT is presented. In Section III, a brief introduction to our obstacle-avoiding global routing flow is proposed.
+In Section IV , the detailed OARSMT algorithm is described. In Section V , the details of our obstacle-avoiding global
+routing, including initial routing and rip-up and reroute, are presented. In Section VI, the experimental evaluation is
+discussed. Finally, in Section VII, the main conclusion is drawn.
+2 Background
+2.1 Related Work
+OARSMT Generation:The OARSMT problem has been researched for many years. In the last century, the work [ 2]
+proposed the approach to calculate the shortest connection between two pins in a layout with obstacles. Recently,
+with the increasing constraints in new technologies, OARSMT has become more important. For example, work [ 3]
+first constructs an RSMT without considering obstacles, and then uses a four-step algorithm to legalize the edges
+that intersect with the obstacles. However, the scenarios of the legalization are relatively straightforward and do not
+globally consider enough conditions. Work [ 4] proposes a solution using the obstacle-avoiding spanning graph (OASG),
+which trims edges and nodes to yield a minimum spanning tree for an acceptable quality OARSMT in polynomial time.
+However, it may overlook optimal solutions early on, resulting in excessive wirelength, and has impractical runtime
+for complex cases. In contrast, work [ 5] also utilizes OASG but incorporates FLUTE for fine-tuning, achieving better
+quality and runtime, but misses the early global guidance from FLUTE. Work [ 6] approaches the OARSMT problem
+using the λ-geometry plane. Subsequent works [ 7,8,9,10,11] address multi-layer OARSMT, with work [ 11] being
+high quality by leveraging intermediate information of maze routing to optimize tree costs, reducing runtime while
+improving quality. Additionally, work [ 12] explores machine learning, employing a reinforcement learning algorithm to
+generate tree structures for small cases (12 pins, 20 obstacles) within limited runtimes. Compared with the previous
+works, leveraging the predefined rules, the proposed OARSMT algorithm has overall better quality, and has limited
+runtime, especially in large cases.
+2
+
+--- PAGE 3 ---
+APREPRINT- SEPTEMBER9, 2025
+Global Routing:Global routing is one of the critical steps in physical design, and there are many studies investigating
+efficient global routing. For example, FastRoute 1.0 [ 13] constructs a Steiner tree based on congestion cost, further
+reducing congestion through edge-shift techniques, and ultimately achieves a high-quality solution by maze routing
+algorithms. FastRoute 4.0 [ 14] leverages the via aware Steiner tree generation, 3-bend routing and layer assignment to
+reduce the via count and runtime. NTHU-Route [ 15] utilizes iterative rip-up and reroute with innovative techniques to
+improve routing efficiency. To enhance solution quality and runtime performance, NTHU-Route 2.0 [ 16] incorporates a
+new history-based cost function, new ordering methods for congested region identification and two implementation
+techniques. FGR [ 17] utilizes 3D maze routing based on discrete Lagrange multipliers to reroute net for an existing
+routing solution, GRIP [ 18] leverages integer linear programming to choose an optimal route for each net. These two
+methods run too slowly to be practical. MGR [ 19] resorts to an efficient multi-level framework to reroute nets in the
+congested region on the 3D grid graph with comparable runtime of 2D. Recently, CUGR 2.0 [ 20] uses DAG-based
+3D pattern routing and sparse grid graph maze routing. Compared to majority routing algorithms, CUGR 2.0 not
+only demonstrates a substantial improvement in the quality of results but also significantly reduces the running time,
+showcasing enhanced computational efficiency. However, the above mentioned methods have not specifically considered
+the wide presence of obstacles with arbitrary numbers and sizes, leading to inefficiency of solving the violations by the
+obstacles.
+To address the aforementioned issues, we propose a novel obstacle-avoiding global routing flow. This flow involves
+using our proposed fast and efficient OARSMT algorithm during the initial routing phase, and employing OARSMT-
+guided sparse maze routing and obstacle-aware sparse maze routing during the rip-up and reroute phase. Experimental
+results demonstrate that this flow is effective when obstacles are widely involved.
+2.2 Problem Formulation
+In 3D global routing, the layout area is typically partitioned into an array of rectangular cells called global routing cells
+(GCells), which is represented as a 3D grid graph G(V, E) . Each GCell is treated as a vertex ( v ϵ V ). A complete
+input case Cconsists of lots of nets, with each net containing mpins{p0, p1, p2, ..., p m−1}. Additionally, there are n
+obstacles{b 0, b1, b2, ..., b n−1}that are all rectangles with widthw iand heighth ifor eachb i. The OARSMT problem
+and the global routing problem based on the obstacle-avoiding feature are defined as follows.
+Following the typical previous works [ 4,11,21], the OARSMT problem used in global routing tree generation is to find
+a rectilinear Steiner tree with minimal wirelength that connects all pins, with no edge crossing any obstacles and no
+node located inside any obstacles. Note that edges passing through the boundaries are legal. The pins and obstacles are
+located on a xy-plane without overlap. Therefore, when executing OARSMT, it is necessary to map the obstacles in
+3D space to 2D space. The cost of the tree is the wirelength, and an edge passing through (or a node located at) the
+boundary of an obstacle is assumed to be legal.
+For the complete global routing problem with obstacles, the capacity of an edge between two adjacent GCells represents
+the number of available routing tracks through it. The demand of an edge represents the capacity that has already
+been used on that specific edge. If the demand of an edge exceeds its capacity, it results in an overflow. It is
+established that obstacles are not traversable by route of net. As a consequence, the capacity of the area where
+obstacles are positioned is set to zero. The primary objective of obstacle-avoiding global routing is to minimize the
+cost(C) =WL+α owOW+α ovOV, where WL is the total wirelength of all nets, OW is the total overflow cost,
+andOVis the cost of obstacle violations. Note that since an obstacle is not traversable, its violation weight αovis
+sufficiently high.
+For a better description, we use (x, y) to represent a coordinate. Meanwhile, [ni, nj]represents a straight line between
+node iandj.ni.xandni.ystand for the x and y coordinates of node i. Moreover, [ni, dir) represents a ray segment
+line from node niwith direction dir(A ray segment is a straight line extending from a point indefinitely in one direction
+only).
+3 Proposed Global Routing Flow Overview
+The proposed global routing flow avoids obstacles during routing with obstacle-aware tree generation and two stages of
+maze routing. These steps are illustrated in Figure 1. The key steps highlighted in gray are explained in more detail
+below.
+(1) OARSMT Generation:To minimize the number of net connections obstructed by obstacles during the initial routing,
+we construct an OARSMT in the tree generation stage. The OARSMT algorithm begins by using the FLUTE algorithm
+to determine the structure of the Rectilinear Steiner Minimum Tree (RSMT). Then, the algorithm updates the nodes
+(steiner nodes and L-shape corner nodes) and edges that intersect with obstacles using a very fast newly proposed
+3
+
+--- PAGE 4 ---
+APREPRINT- SEPTEMBER9, 2025
+rule-based method, and completes the OARSMT generation. Then, an initial route of the net is obtained through pattern
+routing. Compared to traditional initial routing methods, the proposed approach demonstrates a significant reduction
+in the number of nets that encounter obstacles, all while maintaining high processing speeds. This improvement can
+enhance the subsequent obstacle-avoiding processes and offer valuable guidance for the later stages of routing.
+(2) OARSMT-Guided Sparse Maze Routing:Although the number of nets with obstacle violations has significantly
+improved after initial routing, there are still many overflow issues and some violated nets. We propose a method called
+OARSMT-guided sparse maze routing. This method utilizes the OARSMT structure generated during the initial routing
+as a guide. It incorporates relevant paths into a sparse graph and performs maze routing within this graph. Compared to
+traditional sparse maze routing, our approach has a higher likelihood of avoiding obstacles, effectively reduces overflow,
+and achieves a speed comparable to that of standard sparse maze routing.
+(3) Obstacle-aware Sparse Maze Routing:If there are still nets that have not successfully avoided obstacles, we will
+perform more refined maze routing for these nets, referred to as obstacle-aware sparse maze routing in this study. The
+obstacle-aware sparse grid graph will be constructed first, incorporating the boundaries of all obstacles, and maze
+routing will be performed within this graph. After this phase, the vast majority of nets are able to successfully avoid
+obstacles.
+Pattern Routing For All Nets
+#Overflow Nets
+== 0?For Remaining Overflow Nets
+#Blockage Nets
+== 0?
+For Remaining Nets with Violations
+NN
+3D Routing SolutionYPlaced Layout
+Initial RoutingRip -up and RerouteOARSMT-guided Sparse Maze
+RoutingRSMT from FLUTE
+Nodes Legalization
+Recursive Edge Updating
+Post ProcessingOARSMT Generation
+YObstacle -aware Sparse Maze
+Routing
+Figure 1: The proposed routing flow. (The proposed algorithms are shown as gray rectangles.)
+4 OARSMT Algorithm Design
+The first key process is the OARSMT generation during the initial routing. With a large number of nets, the proposed
+OARSMT algorithm can quickly generate tree structures that avoid obstacles. The generated OARSMTs can reduce the
+obstacle violations at the early step, which can release the workload of later steps and provide guidance for maze routing
+to achieve better quality and runtime. In the following subsections, the design rationale of the proposed OARSMT
+algorithm is introduced, followed by a detailed elaboration of the algorithm and flow.
+4.1 Design Rationale and Edge Updating
+As FLUTE does not consider obstacles, previous OARSMT works do not apply it in the early stage. This may leave
+out the valuable guidance of optimized tree structures, and incur more runtime. The proposed algorithm in this work
+4
+
+--- PAGE 5 ---
+APREPRINT- SEPTEMBER9, 2025
+leverages the solutions of FLUTE as guidance, and further updates them to optimize and legalize the layout with
+obstacles.
+The basic procedure to perform the solution updating is to find all the straight-line edges based on a FLUTE solution
+(with L-shapes in both directions considered for two nodes that a single horizontal or vertical line cannot connect)
+that cross obstacles, and update them one by one. Using maze routing or recording the patterns of obstacles in a
+look-up table might be two approaches, but they either suffer from long runtime or tremendous patterns to be recorded.
+A trade-off approach can be the rule-based edge updating. Examples about two straightforward rules to update the
+edges are shown in Figure 2(a)-(c), including directly detouring around the obstacles, and connecting through the
+obstacle boundaries. However, directly detouring is too aggressive, while connecting through obstacle boundaries is too
+conservative. They can incur violations or large cost, indicated as red lines in Figure 2(b)-(c).
+b0
+b2
+b4b1
+b5b3b0
+b1
+b2
+(a)
+b3b0
+b1
+b2
+(d)b0
+b1
+b2b0c0 c1
+c2 c3n0
+n1n2
+n3b0
+n0 n1
+(e)n_i0
+n_i1n_i2b0
+b1
+b2
+(b) (c)The removed edge 
+after updating
+The optimal solution 
+after updating
+bi The obstacleThe suboptimal 
+solution after updating
+Figure 2: (a) An example of directly detouring; (b) An example where directly detouring is invalid, while connecting
+through obstacle boundaries is optimal; (c) An example where connecting through obstacle boundaries incurs large cost;
+(d) The examples where the proposed reference line-based edge updating show the optimal solutions; (e) An example
+where both the Steiner node and L-shape corner node are located inside an obstacle.
+To tackle the above challenges while keeping the fast process, a new rule-based edge updating approach is proposed in
+Algorithm 1, which keeps a balance between the two rules in Figure 2(a)-(c).
+We first show an example in Figure 2(d). To update an edge [n0, n1]that crosses obstacles, the proposed algorithm
+extends the edge line from n0ton1, and iteratively bends the line when it is blocked on its extending direction. The
+edge always bends toward the obstacle corner nearest to the original edge. Taking the left part of Figure 2(d) as an
+example, the line of the original edge [n0, n1]based on FLUTE is named thereference line. The nodes of the original
+edge [n0, n1]are named source node n0and target node n1, respectively. The direction from the source node to the
+target node is named thereference direction, which is vertical down in this example. A line is initially created and
+extended from n0ton1along the reference direction. Once the extended line ( [n0, n2]) is blocked by an obstacle’s
+boundary ( [c0, c1]ofb0), it is bent and extended to the boundary’s corner ( c1) that is closer to the reference line,
+resulting in a line segment [n2, c1]. Then, it is bent again to extend through the reference direction, resulting in [c1, n3].
+Once the line is extended to reach the same coordinate on the reference direction as the target node n1(e.g., n3has the
+same y-coordinate as n1), the line is bent again towards n1and connects it. This edge from the final bending (such as
+[n3, n1]) might still cross a few obstacles, which can be solved by iteratively performing the edge updating.
+The detailed algorithm is shown as Algorithm 1, which can update edge [ns, nt]according to the reference line lr, given
+obstacles Sb, and output the updated edges Ue(For better description, the information of the nodes is also assumed
+included in the information of edges). During initialization, Ueis set to be empty. A node n→is maintained to be
+the current node to be extended from. It is initialized as nsat Line 2 of Algorithm 1. The reference direction rdir is
+initialized at Line 3. Next, similar to the example in Figure 2(d), the edge is extended through rdir like a ray segment
+[n→, rdir) until blocked by an obstacle b1(Line 5). Then, the first boundary of b1that blocks [n→, rdir) is extracted
+(Line 7). For example, in Figure 2(d), when n→isn0,[cn0,cn1]is[c0,c1]. Then, n⊣is the node where the current
+edge extension is end. If the reference direction is horizontal, n⊣’s coordinate contains cn0’s x-coordinate and n→’s
+5
+
+--- PAGE 6 ---
+APREPRINT- SEPTEMBER9, 2025
+Algorithm 1Edge updating algorithm
+Function:Edge_Update
+Input:Source, Target Nodesn s,nt; Reference Linel r; ObstaclesS b.
+Output:Updated EdgesU e.
+1:U e← ∅
+2:n→←n s
+3:rdir←[n s, nt]’s direction
+4:whileTruedo
+5:b 1←The 1st obstacle∈S bthat blocks[n→, rdir)
+6:ifb 1! =NULLthen
+7:[c n0, cn1]←b 1’s 1st boundary that blocks[n→, rdir)
+8:n⊣←(rdiris horizontal)?(c n0.x, n→.y) : (n→.x, cn0.y)
+9:U e←U eS{[n→, n⊣]}
+10:n→←n⊣
+11:n⊣←dis(c n0, lr)< dis(c n1, lr)?cn0:cn1
+12:U e←U eS{[n→, n⊣]}
+13:n→←n⊣
+14:else
+15:n⊣←(rdiris horizontal)?(n t.x, n→.y) : (n→.x, n t.y)
+16:U e←U eS{[n→, n⊣]}
+17:U e←U eS{[n⊣, nt]}
+18:Break
+19:end if
+20:end while
+21:ReturnU e
+y-coordinate. Otherwise, n⊣’s coordinate contains n→’s x-coordinate and cn0’s y-coordinate (Line 8). Now, current
+edge extension result [n→, n⊣]is recorded into Ue(Line 9). The next part is to bend the edge extension to a b1’s corner
+that is closer to lr, and record the bent line segment as a new edge (Lines 10-12). Finally, n→is updated to the reached
+corner and the procedure is performed again (Line 13). When the edge extension from n→is never blocked by further
+obstacles, the edge is extended to the n⊣node with the same coordinate in the reference direction as nt(Line 15). The
+current edge is then recorded (Line 16), and the edge from the n⊣to the target node is finally recorded to finish the
+connection (Line 17). The edge updating is finished (Line 18).
+In addition to the edge itself, both the Steiner nodes and the L-shape corner nodes along the edges also need to be
+updated when they are located inside the obstacles, such as the example in Figure 2(e). This can be fixed by regenerating
+the edges shown as the black lines in the figure, and removing the invalid edges and nodes. The black lines are generated
+as the shortest edges placed around the obstacle that can connect all the intersection points (n i0-ni2).
+4.2 Rule Enhancements
+The enhanced rules are derived from Algorithm 1 Edge_Update( ns, nt, lr, Sb), with modifications to the parameters ns,
+nt,lr, andS b.
+ER1 L-Shape Optimization:Although edge updating performs well for the cases in Figure 2, there are still cases where
+basic edge updating alone is insufficient. For example, in Figure 3(a), an L-shape connection generated based on
+FLUTE is shown. Here, n0andn2are two tree nodes connected by an L-shaped tree edge, while n1represents a corner
+node for this connection. Edge updating needs to update [n0, n1], and the solution is Figure 3(a) as the left corner of b0
+is closer to [n0, n1]. However, if n0connects n2by the edges on the right of Figure 3(b), after [n0, n1]and a segment of
+[n1, n2]are removed, the optimal solution can be obtained. This can be realized by setting the reference line as [n0, n2].
+Moreover, changing the L-shape direction (where n3is also a corner node) as shown in Figure 3(c) might also yield
+another optimal solution, even when there is a new obstacle b3. Inspired by these findings, given an edge [ni, nj]needs
+to be updated, if the degree of niornjis 2 and the other incident edge is orthogonal to [ni, nj](which means there
+exists an L-shape), the reference line of edge updating is the diagonal of this L-shape. Besides, two types of L-shapes
+are both tried to perform the edge updating, and the solution with a smaller wirelength is kept.
+ER2 Reference Line Sloping:Besides for L-shapes, there are also other cases that can be explored. For example,
+Figure 3(d) shows the solution of the proposed edge updating for [n0, n1], but a better solution is shown in Figure 3(e).
+6
+
+--- PAGE 7 ---
+APREPRINT- SEPTEMBER9, 2025
+b0
+b1 b1b0
+b1n0
+n1 n2n0
+n1 n2
+(a)n0
+n1 n2
+(b) (c)
+b0
+b2 b1b0
+b2 b1n0
+n1n0
+n1b0
+b2 b1n0
+n1......
+...
+(d) (e) (f)
+b0
+b1n0
+n1
+(g)b2
+(i)b0
+b2n0
+n1b3b1b0
+b1n0
+n1
+(h)b2n0' n1' nkl-1'... n0''
+n0'''...
+...n3 b3
+b0
+Figure 3: (a)-(c) An example of better-updating L-shape connections. (d)-(f) An example of the benefit by sloping the
+reference line. (g)-(i) An example of the benefit by merging obstacles. (The reference line is shown as the red dotted
+line if it is not overlapped with the original edge to be updated, and the red solid lines are the its corresponding updated
+edges, if illustrated.)
+This can be obtained by setting the reference line with a slope to the left. In this case, given a general edge [ni, nj]
+(such as [n0, n1]in Figure 3(f)) that needs to be updated, the orthogonal edges to [ni, nj]from node niornjare
+checked. Note that if no orthogonal edge exists in a certain direction of ni(ornj), the sloping reference line from nj
+(orni) in that direction is not considered, as this may introduce additional edges and lead to higher cost. Such as two
+black edges from n0to its left and right, and one edge from n1to its left in Figure 3(f). The ray segments covering
+the checked edges from niornjare obtained, such as [n0, left) ,[n0, right) , and [n1, left) . For each obtained ray
+segment, klnodes in total are used for reference line building, such as n′
+0ton′
+k−1. These klnodes are namedhook
+nodes. Next, multiple reference lines lrfor edge updating are built from ni(ornj) to the hook nodes on the obtained
+ray segments from nj(orni), respectively. Such as reference lines [n1, n′
+0],[n1, n′
+1], etc. Note that the spacing between
+each nearest pair of hook nodes on the same ray segment is the same. Besides, all hook nodes are within the bounding
+box of [ni, nj](the minimal rectangular region that encloses all obstacles overlapping with [ni, nj], such as the gray
+rectangle in Figure 3(f)). Finally, each reference line lrbuilt from ni(ornj) to a hook node is separately tried for
+Edge_Update( ns,nt,lr,Sb) with ns←n i(ornj) and nt←n j(orni), respectively. The solution with the smallest
+local wirelength is kept.
+ER3 Obstacle Merging:Another approach for rule enhancement is to merge multiple nearby obstacles, and the
+bounding box of these merged obstacles is regarded as a new obstacle when applying edge updating. In Figure 3(g), the
+original edge updating incurs large cost due to lots of bends, and the sloped reference line on the left can also incur large
+cost. In contrast, the solution in Figure 3(h) becomes more optimized where b0andb1are merged. Note that sometimes
+merging obstacles can cause overlaps, such as b1in Figure 3(i). For efficiency, if the edge updating is blocked by the
+overlapped obstacles, the edge extends on the boundaries of the overlapped obstacles, through the shortest path until
+able to perform the edge extension without the overlaps. Finally, totally km+ 1ways of merging are tried for each
+edge[ns, nt]to be updated as follows, where kmis user defined parameter. Assume there are n′successive obstacles
+b0, b1, ...bn′−1crossing edge [ns, nt], then each group of nmsuccessive obstacles can be temporarily merged. For
+example, if nm= 3, the obstacles in each group, such as {b0, b1, b2},{b3, b4, b5},{b6, b7, b8}, etc., are separately
+merged as one obstacle. The value nmis tried multiple times as 1,n′/km,2n′/km,km×n′/km. For each nmvalue
+tried, a temporary new obstacle set Sbis obtained, and the edge updating for [ns, nt]by Edge_Update( ns,nt,lr,Sb) is
+performed. The solution with the smallest local wirelength amongk m+ 1times trying is kept.
+7
+
+--- PAGE 8 ---
+APREPRINT- SEPTEMBER9, 2025
+When updating an edge, the 3 enhanced rules are combined to be tried and the solution with the smallest cost (wirelength)
+is kept. This combination will be introduced in Algorithm 2 later.
+4.3 The Rule-Based OARSMT Algorithm
+b5b4b0
+b3p0
+p1 b1 n1 n3
+n5b2n4
+b6 p2
+p3n0n2
+: Pins
+: Steiner Nodes of FLUTE
+: Removed Nodes and Edges
+: Bounding Boxes for Edge Updating: Corner Nodes : Added Nodes
+Figure 4: An example of the solution from the proposed algorithm. (Different colors stand for different elements
+considered in different processes)
+Based on the edge updating rule, the proposed rule-based OARSMT algorithm is proposed in Algorithm 2, where the
+inputs include a set of pins Spand a set of obstacles Sb. It outputs a set of edges Seas the solution. The flow can be
+separated into 4 steps.
+(1) RSMT Generation:For the first step, the FLUTE solution is obtained (Line 1 of Algorithm 2). This solution usually
+only includes the connections between nodes, and thus a rectilinear tree first needs to be built as Sein Line 2. Each
+edge between two connected nodes from FLUTE is constructed by an L-shape pattern, and the direction is basically
+randomly selected at first.
+(2) Nodes Legalization:The second step is to legalize the nodes (Steiner nodes and L-shape corner nodes) inside the
+obstacles (Lines 3-6) as Figure 2(e). For a set of invalid nodes Snwithin an obstacle b, the intersection points between
+b’s boundaries and edges connecting nodes in Snare found. Then, the shortest edges placed around the obstacle
+boundaries that are able to connect all such intersections are calculated and added to edge set Se. Finally, the edge
+segments insidebare removed fromS e. An example is also shown as the green parts in Figure 4.
+(3) Iterative Edge Updating:The critical step is edge updating, which is iteratively performed (Lines 7-33). Each
+time an edge ewith violations is selected, the set of obstacles Sbethat block eis obtained (Line 8). Then, a bounding
+boxBbis heuristically introduced to greatly reduce the complexity (Line 12). The bounding box is a rectangle that
+just surrounds eand all obstacles in Sbe, and the candidate obstacles Scandb are selected as the obstacles overlap Bb
+(Line 13). For example, in Figure 4, when updating edge [n0, n1],Bbis built based on [n0, n1],b4andb5. In this case,
+Scandb ={b 4, b5}. In contrast, when updating edge [p1, n3], although Bbis not built based on b2, butb2is included in
+Scandb since Bboverlap b2. Next, a record of the minimum wirelength connection is initiated at Line 14. The enhanced
+rule ER1 is first checked at Line 15. If eis on an L-shape pattern, the reference line lr, the source node ns, and the
+target node ntare extracted as Lines 16-17. The edge updating from Algorithm 1 is called to obtain the updated edges
+Ue. Then, according to ER1, the edge of another direction of L-shape is tried to be updated (Lines 19-21), and the better
+solution is kept (Line 22). Otherwise, ifeis not on an L-shape, the edge updating is conducted (Line 26) by trying all
+combinations ofn s,nt,lr, andS mbfrom ER2 and ER3 (Lines 24-25)
+Once a solution with better wirelength is found, the record Uemin is updated (Line 27). The best solution is selected to
+replace edge e(Lines 31-32). Note that all updated new edges will be further checked after edge updating of e, as they
+might also cross obstacles, so finally all edges are legal.
+(4) Post Processing:Finally, each edge connecting a node (excluding pins) with degree 1 is removed, and the overlapped
+edges are merged (Line 34). This can be finished quickly by checking the edges connected to each node (a Steiner
+node, an L-shape corner node, or a pin). Additionally, we perform cycle detection on the generated tree. Even if a
+non-tree structure is produced, it can be quickly repaired using classical algorithms. In our experiments, the probability
+of generating a non-tree structure is∼1%.
+8
+
+--- PAGE 9 ---
+APREPRINT- SEPTEMBER9, 2025
+Algorithm 2Rule-based OARSMT algorithm
+Function:OARSMT_Generation
+Input:PinsS p; ObstaclesS b.
+Output:Edges that connect all pinsS e.
+1:SFe←Run FLUTE to get the solution of edges
+2:Se←Build the rectilinear tree based onS Fe
+3:forEach obstaclebinS bdo
+4:S n←The set of nodes locating insideb
+5:Revise edges inS erelated toS n.
+6:end for
+7:forEach edgeeinS edo
+8:S be←The set of obstacles that blockse
+9:ifS be==∅then
+10:Continue
+11:end if
+12:B b←The bounding box of all obstacles inS be
+13:S candb←The set of obstacles that overlapB b
+14:U emin← ∅,WL(U emin)← ∞
+15:ifeis on an L-shape patternLthen//ER1
+16:l r←the diagonal ofL
+17:n s, nt←2 end nodes ofe
+18:U e←Edge_Update(n s, nt, lr, Scandb )
+19:L′←the L-shape by flippingLto another direction
+20:e′←the edge onL′, with a same end node ase
+21:CalculateU e′by performing Lines 8, 12-13, 16-18 by replacingewithe′
+22:ifWL(U e)< WL(U′
+e),Uemin←U eelse(U emin←U′
+eande←e′)
+23:else
+24:forEach outputS mbfrom ER3 when mergingS candb do//ER3
+25:forEach possiblel rand the source-target node pair (n s, nt) ofeby ER2do//ER2
+26:U e←Edge_Update(n s, nt, lr, Smb)
+27:ifWL(U e)< WL(U emin),Uemin←U e
+28:end for
+29:end for
+30:end if
+31:S e←S e\e
+32:S e←S eSUemin
+33:end for
+34:Remove redundant edges, merge overlapped edges inS e
+35:ReturnS e
+4.4 Data Structure Improvement and Time Complexity
+The critical and the most time-consuming part is the iterative edge updating (Lines 7-23 in Algorithm 2). During this
+part, frequently checking for if a line crosses any obstacles (and which obstacles) is needed, such as by Line 8 of
+Algorithm 2, especially when bending an edge during the edge updating in Section 4.1. This can be realized by using
+an R-tree to store obstacles and querying it to check if a segment or rectangle overlaps with any obstacles. However, the
+R-tree structures are relatively complex and general that also allow the insertions and overlaps of the stored rectangles
+(obstacles). As obstacles are typically fixed and can be represented by non-overlap rectangles, the R-tree data structure
+can be replaced by a simpler data structure for higher efficiency. Therefore, we propose a specific data structure to avoid
+redundant functions and it is illustrated in Figure 5. For example, Figure 5 shows a layout with obstacles indicated as
+gray rectangles. The Hanan grid can then be generated as the dotted lines. Note that the grid is not only based on the
+pins and the boundaries of obstacles, but also based on the centers of obstacles such as kb3ofb3. For each row and
+column of the grid, arange listis maintained with multiple sorted pairs of numbers, separated by semicolons. Each pair
+is a range of an obstacle’s width or height, respectively. We name each pair asrange pair. For example, for Row 1
+(y= 1 ), there are two obstacles b0andb1, which are located at 0≤x≤3 and4≤x≤5 , respectively. In this case,
+two range pairs are stored as {0,3; 4,5} . Besides, to track which obstacle each range pair corresponds to, additional
+lists containing the obstacle pointer for each range pair are maintained, which is not shown in this example. The range
+9
+
+--- PAGE 10 ---
+APREPRINT- SEPTEMBER9, 2025
+lists are built in O(n) runtime for one time, by checking the locations and ranges of all obstacles and pushing the ranges
+into the corresponding list.
+c0
+c1n0e
+Bbn1b0 b1
+b2
+b3{}
+{0,3; 4,5}
+{4,5; 7,8}
+0 12 3 4 56 x idx= 7 80
+1
+2
+3
+4
+5
+6
+7 y idx=
+{0,3; 4,5; 7,8}
+...
+{}{}{0,3}{0,3}{5,7}
+...
+k_b3{2,7}
+Figure 5: An example of the improved data structure. (The grids based on the centers of obstacles are not completely
+shown in this example for more clearly illustrating. Only the centerk b3ofb 3is shown.)
+After the range lists are built, checking which obstacles a given line crosses can be quickly finished. The procedure
+can be illustrated by checking the line ein Figure 5. eis horizontally located at Row 2, so the x-coordinates (1 and
+6) of e’s two nodes n0andn1are checked in the range list {0,3; 4,5; 7,8} to obtain the list indices where these two
+x-coordinates are. n0locates between x= 0 andx= 3 (between indices 0 and 1 of {0,3; 4,5; 7,8} ), while n1locates
+between x= 5 andx= 7 (between indices 3 and 4). The obstacles of which the range pairs’ indices are between the
+indices of n0’s and n1’s locations are categorized as crossed the line e. In this example, the obstacles cross eareb0and
+b1. The obstacles can be obtained by the maintained obstacle pointers associated with the range pairs. This check only
+takesO(log(n))time, since each list is sorted and contains at most allnobstacle ranges.
+Furthermore, if all obstacles that a bounding box (such as Bbin Figure 5) overlap need to be obtained, a short
+boundary of the bounding box ( [c0, c1]) can be selected, and each grid line orthogonal to the short boundary inside
+Bbis then selected, which is shown as the 4 horizontal lines in Bb(including 2 long boundaries and the line through
+the center of b3). Finally, these selected lines are iteratively checked to get all overlapped obstacles. The runtime is
+O(len minb×log(n)), wherelen minb is the length of the short boundary of the bounding box.
+Based on this, the overall time complexity is analyzed as follows. The main time-consuming part is edge updating.
+Since an edge at most crosses nobstacles, the bending of the edge performs at most ntimes. After each time of
+bending, we identify the 1st obstacle intersecting the edge’s current extending path (Line 5 of Algorithm 1), thus
+requiring O(nlog(n)) runtime in total for each edge updating. When klfor reference line sloping and kmfor obstacle
+merging are globally fixed in the tool for any layouts as in our experiments, it does not affect the time complexity. In
+Algorithm 2, as there are mpins, the order of the edges in Sefrom FLUTE is O(m) . This implies that Lines 7–23
+are essentially executed O(m) times. As lines 8, 12, and 17 needs O(log(n)) ,O(len minblog(n)) , and O(nlog(n))
+runtime, the overall time complexity is O(m×(log(n) +len minblog(n) +n×log(n))) . In practice, usually the
+maximum size of the support layout for a placer is fixed, so lenminb is a constant. In this case, the time complexity is
+O(m×n×log(n)) . This is less than the state-of-the-art previous work [ 11]. Besides, in most cases, an edge crosses
+only a small portion of obstacles, and the nin the time complexity is much smaller than the number of all obstacles.
+This further leads to fast speed in practice.
+5 Obstacle-Avoiding Global Routing
+Based on the proposed OARSMT algorithm, the obstacle-avoiding global routing flow in Section 3 is elaborated.
+10
+
+--- PAGE 11 ---
+APREPRINT- SEPTEMBER9, 2025
+5.1 Initial Routing
+Global routers often overlook obstacles during initial tree generation, leading to violations. The upper diagram
+of Figure 6(a) shows the solutions generated for four multi-pin nets without considering obstacles. This oversight
+significantly burdens the subsequent phases. In the initial routing stage that we propose, we take into account obstacles
+during the routing process. By employing the efficient OARSMT algorithm during tree generation, we can greatly
+reduce the instances of obstacle violations in the initial routing phase while ensuring speed is maintained, as shown in
+Figure 6(a).
+The first step of initial routing is to generate OARSMTs for all nets. To reduce runtime while maintaining quality,
+the OARSMT algorithm only considers obstacles that overlap with the bounding box of each net as part of its inputs.
+This may result in some nets being in violation, but these issues can be quickly addressed in subsequent steps. After
+generating the OARSMTs for all nets, traditional pattern routing is applied to determine the routing patterns and the
+layers of the edges. An example of pattern routing with layer assignment is illustrated in Figure 6(b) and (c), which also
+present the initial routing solution.
+Horizontal LayerVertical Layer
+(c): Obstacles
+: Routing Edges
+: Via Edges
+: Pins
+: Turning Nodes
+: Steiner Nodes
+: Via Nodes
+(b)Proposed Tree GenerationTraditional Tree Generation
+(a)
+Figure 6: (a) An example of a simple case corresponds to both traditional initial routing and our proposed initial routing.
+The different colors represent different nets. (b) The corresponding 2D solution of (c). (c) An example of the 3D result
+obtained under our initial routing.
+Note that although the proposed approach in Figure 6(a) places more demands and bends on GCells near obstacles than
+the traditional one due to avoiding obstacles by OARSMTs, it does not imply that the proposed approach incurs greater
+congestion, as the traditional approach does not even begin to effectively avoid obstacles at this stage. Actually, the
+proposed approach has even less congestion in the final results, because most of the obstacles are already well avoided
+at a very early stage, which alleviates the tasks during rip-up and reroute.
+5.2 Rip-up and Reroute
+Although initial routing can help most nets avoid obstacles, further attention is needed to address congestion. Therefore,
+maze routing is applied to rip up and reroute the remaining overflowed and violated nets. However, maze routing is time-
+consuming due to the extensive search space involved. One relatively effective method to reduce the search space for
+maze routing, without significantly compromising the solution quality, is to use sparse graphs. Unfortunately, in many
+cases, the paths generated on a sparse graph may not provide obstacles-avoiding solutions, as illustrated in Figure 7(a)
+and (d). To remedy this, we propose OARSMT-guided sparse maze routing and an enhanced obstacle-aware sparse
+maze routing approach, both of which significantly improve the likelihood of avoiding obstacles while maintaining
+limited runtime overhead.
+(1) OARSMT-Guided Sparse Maze Routing:In order to significantly reduce overflows while eliminating obstacle
+violations during the rip-up and reroute phase, we propose OARSMT-guided sparse maze routing in the first stage of
+11
+
+--- PAGE 12 ---
+APREPRINT- SEPTEMBER9, 2025
+(a) Sparse Graph (b) OARSMT-guided Grid Lines (c) OARSMT-guided Sparse Graph
+(d) Sparse Graph (e) OARSMT-guided Sparse Graph (f) Obstacle-aware Sparse Graph: Obstacles
+: Search Space: Pins : OARSMT Structures
+: Maze Routing Results: Steiner Nodes
+: Bounding Box
+Figure 7: Example of OARSMT-guided sparse maze routing and obstacle-aware sparse maze routing.
+rip-up and reroute. During the process of rip-up and reroute for each net, additional sparse grid lines are created by
+utilizing the OARSMT structure established during the initial routing. These grid lines extend from each edge of the
+OARSMT and have a specific width. An example is shown with blue lines in Figure 7(b), which follow the extension of
+the dotted lines. By combining the ordinary sparse graph and the additional grid lines, the OARSMT-guided sparse
+graph is generated. An example is shown in Figure 7(c). When performing maze routing on the generated graph, a valid
+solution without any obstacle violations can be obtained, as shown by the solid line example in Figure 7(c). Note that the
+solution on the OARSMT-guided sparse graph might not be obtainable on an ordinary sparse graph such as Figure 7(a).
+Besides, each net’s additional grid lines are only applied for its own maze routing, so each OARSMT-guided sparse
+graph has a limited complexity increase compared to the ordinary one. As a result, the proposed method has comparable
+execution time with better quality than that of the ordinary graph.
+(2) Obstacle-aware Sparse Maze Routing:After utilizing OARSMT-guided sparse maze routing, the overflow and
+obstacle-violated nets experience a significant reduction; however, there are still some nets with obstacle violations. As
+shown in the dotted OARSMT in Figure 7(e), the OARSMT algorithm considers only obstacles within the bounding
+box during the tree generation stage, which may result in invalid solutions. To fix this problem, the obstacle-aware
+sparse maze routing can be applied exclusively to the remaining nets with violations. Utilizing the additional grid lines
+extending from the boundaries of all obstacles and pins for maze routing, by combining these lines with the ordinary
+sparse graph, an obstacle-aware sparse graph can be created, as shown in Figure 7(e) and (f). The solid lines illustrate
+a solution for obstacle-aware sparse maze routing. This method ensures that most nets successfully navigate around
+obstacles. Although the presence of numerous obstacles can slow down the obstacle-aware sparse maze routing process,
+it is only applied to a limited number of remaining nets. As a result, the overall runtime for this step remains reasonable.
+12
+
+--- PAGE 13 ---
+APREPRINT- SEPTEMBER9, 2025
+6 Evaluations
+6.1 Experiment Setup
+The experiments are conducted on a server with Intel Xeon Gold 6348 CPU. In the experiments of the OARSMT
+algorithm, there are two types of benchmarks: Randomized testcases and standard benchmarks. Each testcase
+in benchmarks contains one net to be tested, which follows the regular evaluation process as previous OARSMT
+works [ 11,4,21]. For randomized testcase generation, 3 factors are set: The number of pins and obstacles, and the
+obstacle density on the layout. Other parameters are randomly generated. Each setting is tested 50 times to obtain the
+average result. Besides, we also test all the standard benchmarks, IND, RC, and RT [ 22] involved in the compared
+works [ 11,4,21].kl= 5 andkm= 2 in the experiments. For OARSMT comparison, the previously advanced
+work proposed by Lin et al. [ 11], a recent work [ 21] and a traditional work [ 4] are involved, with works [ 11,4] being
+reproduced. Similar to recent work [ 12], our experiments also apply the algorithm in work [ 11] by 2D mode. The 2D
+mode of work [ 11] does not omit any key techniques from the 3D mode, and thus it still maintains the quality with faster
+speed. Besides, as the tree generation in regular global routing flow typically generate 2D trees, applying work [ 11]
+under 2D mode enables the comparison under a complete global routing flow.
+In the experiments of obstacle-avoiding global routing, the official open-source implementation of global router
+CUGR2.0 [ 20,23] is adopted, where the proposed algorithms are implemented to replace the existing routing phases
+of CUGR2.0. However, our experimental results for wirelength, via count, and overflow cost were obtained by the
+evaluation function of the official CUGR2.0 implementation without change. Furthermore, to better demonstrate the
+effectiveness of our method, obstacle violations are evaluated separately and not included in the overflow cost metric.
+ISPD24 contest [ 24] benchmark circuits were used in our experiments, as they contain testcases from the regular size
+to the very large size. We set the macros in the benchmarks as obstacles for our experiments, of which the areas are
+forbidden to be crossed by wires at all layers. In addition, we also add 60 random obstacles to each testcase of the
+benchmarks as additional testcases.
+6.2 OARSMT Comparisons on Randomized Testcases
+The OARSMT algorithm is first tested and compared. During the OARSMT algorithm comparisons, all obstacles in the
+layout are considered, rather than only considering those in the net’s bounding box as the initial routing flow. In this
+case, there is no violation in the experiments of the OARSMT algorithm itself.
+The wirelength difference and speedup of the proposed algorithm are shown in Table 1, compared to previously
+advanced work [ 11]. In Table 1, each row represents a setting of the number of pins and each column represents a setting
+of the number of obstacles. Each group contains four runtime results corresponding to different obstacle densities. One
+can notice that the proposed algorithm has∼10x - 2700x speedup from small cases to large cases.
+The absolute values of the runtime for the proposed algorithm are also tested, and they are 0.63 ms for small cases and
+only 0.19 s for large cases. This not only shows its high speed, but also proves the scalability.
+Besides, Table 1 also shows the wirelength difference, and negative results mean that the proposed algorithm has a
+smaller wirelength. The wirelength difference ranges from −5.76% to 2.68%. It is shown that the proposed algorithm
+can also outperform work [ 11] in the wirelength for various cases, and the wirelength improvement is 1.14% on average.
+For relatively large designs, the proposed algorithm shows >3% wirelength improvement. The experiments indicate
+that the proposed algorithm has better wirelength for randomized testcases compared with the previous work, but also
+achieves orders of magnitude shorter runtime.
+Moreover, we evaluate the wirelength improvement of the enhanced rules as shown in Figure 8, which shows the
+differences between the runs with and without the enhanced rules. The algorithm with rule enhancements shows an
+average -1.88% wirelength improvement. For the cases with fewer pins (#pins ≤30) or a large number of obstacles
+(#obstacles ≥500), when the obstacles that each edge passes become complicated, it shows a bigger -2.22% and -2.69%
+wirelength improvement, respectively. The results prove that the rule enhancements, by exploring more design space,
+provide more opportunities to avoid local optimal solutions and achieve better wirelength.
+Finally, we briefly report the wirelength and runtime comparisons with previous 2D OARSMT work [ 4]. The speedup
+of the proposed work compared to work [ 4] ranges from ∼11x - 7374x, with 1306x on average. Meanwhile, The
+wirelength difference ranges from -10.04% to -0.47%. The average wirelength improvement among all cases is 5.03%.
+The previous work [ 4] results in a worse wirelength because it trims some optimized Steiner nodes when building an
+initial tree structure at the early stages. This again indicates the advantages of the proposed algorithm on both quality
+and speed.
+13
+
+--- PAGE 14 ---
+APREPRINT- SEPTEMBER9, 2025
+Table 1: The comparisons with the previously advanced work [11] on the randomized testcases.
+Density #Obs=10 #Obs=50 #Obs=100 #Obs=500 #Obs=1000 #Obs=2000
+Speedup
+#Pin=1010% 34.56x 57.03x 133.74x 965.18x 1709.18x 2711.79x
+30% 28.02x 42.13x 65.05x 436.41x 1037.00x 1255.36x
+50% 20.61x 23.86x 47.62x 277.52x 863.57x 1052.37x
+70% 19.97x 18.41x 31.61x 261.89x 949.72x 725.38x
+#Pin=2010% 50.07x 99.56x 143.85x 1073.18x 1713.21x 2332.41x
+30% 37.29x 63.26x 85.33x 402.39x 793.79x 1159.35x
+50% 37.37x 40.62x 55.80x 251.26x 501.56x 790.10x
+70% 37.41x 33.13x 45.35x 198.97x 361.32x 563.91x
+#Pin=3010% 174.33x 109.19x 179.57x 1075.40x 1718.38x 2443.06x
+30% 59.79x 72.72x 99.10x 420.68x 681.07x 763.08x
+50% 64.34x 54.72x 71.49x 256.15x 399.53x 643.97x
+70% 58.02x 43.52x 59.27x 166.03x 308.12x 493.75x
+#Pin=5010% 102.39x 157.40x 205.02x 1040.27x 1647.71x 1876.00x
+30% 114.99x 99.48x 135.85x 449.44x 602.45x 690.97x
+50% 112.97x 89.93x 100.86x 259.32x 380.30x 433.12x
+70% 106.00x 72.53x 81.37x 188.36x 267.95x 315.92x
+#Pin=10010% 206.47x 230.86x 282.12x 1073.62x 1656.79x 1916.65x
+30% 212.87x 185.91x 214.37x 492.41x 668.77x 619.63x
+50% 214.97x 168.15x 190.66x 338.00x 436.84x 441.54x
+70% 206.01x 151.89x 157.39x 252.90x 287.52x 261.67x
+#Pin=20010% 429.27x 383.08x 445.77x 1042.32x 1457.32x 1779.90x
+30% 398.38x 353.72x 372.01x 621.75x 757.48x 646.16x
+50% 389.05x 355.30x 352.46x 441.75x 521.98x 442.24x
+70% 342.13x 331.91x 310.92x 348.23x 378.06x 316.04x
+Wirelength Difference (<0 Stands for Improvements)
+#Pin=1010% -2.51% -2.42% -2.81% -5.00% -4.26% -5.76%
+30% -0.76% -1.68% -2.89% -4.65% -4.44% -4.54%
+50% 0.56% -0.57% -2.65% -2.83% -3.83% -4.54%
+70% -0.31% -4.86% -2.54% -3.53% -1.56% 0.53%
+#Pin=2010% -1.46% -1.53% -1.83% -3.40% -3.50% -4.47%
+30% -0.27% -0.89% -1.73% -2.69% -3.84% -4.48%
+50% 0.47% 0.72% -0.29% -2.00% -2.96% -3.86%
+70% 1.20% -1.34% -0.18% -1.74% -2.30% -0.74%
+#Pin=3010% -0.13% -0.76% -0.98% -1.46% -3.37% -3.17%
+30% 0.37% -0.04% -0.50% -1.33% -2.91% -2.38%
+50% 1.58% 1.46% 0.39% -0.98% -2.55% -2.69%
+70% 1.77% 2.68% 2.14% -0.01% -3.53% -3.58%
+#Pin=5010% -1.29% -1.02% -1.36% -2.29% -3.18% -3.47%
+30% -0.85% -0.22% -0.19% -2.08% -3.21% -3.79%
+50% -0.61% 0.72% -0.11% -1.64% -2.75% -2.99%
+70% -0.22% 1.89% 1.59% -0.66% -3.31% -1.77%
+#Pin=10010% -1.02% -1.01% -1.16% -1.59% -2.13% -2.51%
+30% -0.65% -0.40% -0.27% -1.28% -2.23% -2.62%
+50% -0.87% 0.57% 0.86% -0.43% -1.66% -2.60%
+70% -1.39% 1.29% 1.51% -0.13% -1.37% -1.70%
+#Pin=20010% -1.15% -0.98% -1.02% -1.16% -1.56% -1.85%
+30% -1.15% -0.23% -0.10% -0.51% -1.21% -1.98%
+50% -1.21% -0.18% 0.35% 0.23% -0.63% -1.29%
+70% -0.91% -0.05% 1.03% 1.01% 0.06% -0.92%
+Figure 8: Wirelength improvement for rule enhancements14
+
+--- PAGE 15 ---
+APREPRINT- SEPTEMBER9, 2025
+6.3 OARSMT Comparisons on Standard Benchmarks
+Table 2: The comparisons on the standard benchmarks [22].
+Test
+cases#Pin/#ObsWirelength Runtime (s)
+[4]GSLS (Lin et al.)Ours [4]GSLS (Lin et al.)Ours[21] [11] [21] [11]
+IND1 10/32 0.6k 0.6k 0.6k 0.6k 0.08 0.01 0.01 0.0002
+IND2 10/43 10.7k 9.5k 9.2k 9.7k 0.1 0.01 0.01 0.0041
+IND3 10/50 0.7k 0.6k 0.6k 0.6k 0.18 0.01 0.01 0.0012
+IND4 25/79 1.2k 1.1k 1.1k 1.2k 0.51 0.84 0.06 0.0042
+IND5 33/71 1.4k 1.3k 1.4k 1.4k 0.41 0.57 0.02 0.0063
+RC01 10/10 28.3k 26.0k 25.5k 26.1k 0.02 0.01 0.02 0.0070
+RC02 30/10 44.5k 41.4k 41.0k 44.8k 0.03 0.04 0.04 0.0041
+RC03 50/10 58.6k 54.2k 52.7k 60.7k 0.05 0.45 0.06 0.0089
+RC04 70/10 63.7k 59.1k 56.2k 64.8k 0.08 0.48 0.11 0.0061
+RC05 100/10 79.6k 74.1k 73.8k 78.9k 0.12 8.33 0.21 0.0065
+RC06 100/500 86.1k 79.7k 78.7k 83.0k 27.14 462.88 7.57 0.0637
+RC07 200/500 117.0k 108.8k 107.9k 113.7k 35.11 611.42 10.28 0.0623
+RC08 200/800 122.4k 112.6k 111.3k 120.4k 94.38 475.22 34.34 0.1550
+RC09 200/1000 120.4k 111.1k 110.2k 118.0k 151.69 604.82 48.18 0.1865
+RC10 500/100 178.1k 164.4k 168.4k 169.0k 7.51 739.25 38.2 0.0540
+RC11 1000/100 250.4k 232.5k 242.3k 234.3k 30.35 3260.22 23.57 0.2117
+RC12 1000/10000 —— 747.5k —— 749.7k —— 3398.36 —— 0.2279
+RT01 10/500 2.3k 2.1k 1.9k 2.3k 19.61 13.34 0.79 0.0247
+RT02 50/500 50.3k 45.9k 45.0k 48.1k 24.29 23.11 5.69 0.0340
+RT03 100/500 8.8k 8.0k 8.2k 8.3k 25.43 305.71 3.13 0.0437
+RT04 100/1000 10.8k 9.7k 8.6k 12.1k 119.05 154.88 7.58 0.2569
+RT05 200/2000 —— 51.4k 45.2k 61.0k —— 622.37 82.12 0.4228
+Total 1236.0k 1142.6k 1144.6k 1197.8k 536.16 6661.58 179.88 1.1410
+Norm. 1.03 0.95 0.96 1.00 469.90 5838.37 157.65 1.00
+• Each result of Lin et al. [ 11] is selected by the better one between the reproduction and [ 11]’s report; The results
+of GSLS [ 21] are referred from its report; The results of work [ 4] are from the reproduction as the benchmarks in its
+report are the old versions.
+• The results with “–” cannot be obtained in neither 3 minutes nor the corresponding report. The total wirelength
+and runtime are only counted for the testcases that all 4 algorithms have results.
+For OARSMT algorithms, besides the comprehensive randomized testcases and comparisons, we also compare the
+proposed algorithm on all standard benchmarks [ 22] adopted in the compared works, including the previously advanced
+work proposed by Lin et al. [ 11], the recent work GSLS [ 21], and the traditional work [ 4]. Each testcase generates one
+OARSMT for one net within a layout with obstacles. The results are shown in Table 2. The speedup of our work ranges
+from∼150x to 5800x, with limited wirelength overhead traded compared to the works [ 11,21], and with even better
+wirelength compared to the work [ 4]. Note that for Lin et al. [ 11], there is no result forRC12in either the reproduction
+or the original report, due to the large runtime. In contrast, the proposed algorithm only needs ∼0.2s forRC12. Besides,
+the runtime of the proposed algorithm also shows the scalability as it increases almost linearly with increasing problem
+size, and this is in contrast with recent work GSLS [21].
+Furthermore, we conducted an additional experiment to compare Lin et al.’s method, as shown in Figure 9, based on
+the same industrial benchmark in Table 2. The method proposed by Lin et al. can balance runtime and wirelength by
+adjusting the optimization. By default, the iteration ends when the cost does not decrease after one iteration. To ensure
+fair comparison and better demonstrate the superiority of our algorithm, we try to decrease its iteration to get better
+runtime by gradually sacrificing the wirelength, even when Lin et al.’s wirelength is already adjusted to be worse than
+our proposed OARSMT method, Lin et al.’s runtime is still much higher throughout the testcases. This indicates a better
+trade-off of our proposed rule-based OARSMT algorithm.
+In complex designs with large numbers of nets, using the previous OARSMT algorithm [ 4,11] during the tree generation
+stage may become so computationally expensive that it exceeds the runtime of all other steps combined in a traditional
+routing flow. In conclusion, the experiments on standard benchmarks also demonstrate the high efficiency and scalability
+of the proposed algorithm. This is not only because of the theoretical lower time complexity, but also because of the
+simpler processing.
+15
+
+--- PAGE 16 ---
+APREPRINT- SEPTEMBER9, 2025
+/uni00000014/uni00000013/uni00000016
+/uni00000014/uni00000013/uni00000014
+/uni00000014/uni00000013/uni00000014/uni00000014/uni00000013/uni00000016/uni00000035/uni00000058/uni00000051/uni00000057/uni0000004c/uni00000050/uni00000048/uni00000003/uni0000000b/uni00000056/uni0000000c/uni0000002f/uni0000004c/uni00000051/uni00000003/uni00000048/uni00000057/uni00000003/uni00000044/uni0000004f/uni00000011/uni00000003/uni0000000b/uni00000030/uni00000044/uni0000005b/uni00000011/uni00000003/uni0000002c/uni00000057/uni00000048/uni00000055/uni00000011/uni00000003/uni00000027/uni00000048/uni00000046/uni00000011/uni0000000c
+/uni00000032/uni00000058/uni00000055/uni00000056
+/uni0000002c/uni00000031/uni00000027/uni00000014 /uni0000002c/uni00000031/uni00000027/uni00000015 /uni0000002c/uni00000031/uni00000027/uni00000016 /uni0000002c/uni00000031/uni00000027/uni00000017 /uni0000002c/uni00000031/uni00000027/uni00000018 /uni00000035/uni00000026/uni00000013/uni00000014 /uni00000035/uni00000026/uni00000013/uni00000015 /uni00000035/uni00000026/uni00000013/uni00000016 /uni00000035/uni00000026/uni00000013/uni00000017 /uni00000035/uni00000026/uni00000013/uni00000018 /uni00000035/uni00000026/uni00000013/uni00000019 /uni00000035/uni00000026/uni00000013/uni0000001a /uni00000035/uni00000026/uni00000013/uni0000001b /uni00000035/uni00000026/uni00000013/uni0000001c /uni00000035/uni00000026/uni00000014/uni00000013 /uni00000035/uni00000026/uni00000014/uni00000014 /uni00000035/uni00000037/uni00000013/uni00000014 /uni00000035/uni00000037/uni00000013/uni00000015 /uni00000035/uni00000037/uni00000013/uni00000016 /uni00000035/uni00000037/uni00000013/uni00000017 /uni00000035/uni00000037/uni00000013/uni00000018/uni00000014/uni00000013/uni00000016/uni00000014/uni00000013/uni00000017/uni00000014/uni00000013/uni00000018/uni0000003a/uni0000004c/uni00000055/uni00000048/uni0000004f/uni00000048/uni00000051/uni0000004a/uni00000057/uni0000004b
+Figure 9: Performance comparison: our OARSMT vs. Lin et al.’s method with decreased iterations.
+6.4 Proposed Obstacle-Avoiding Global Routing Evaluations
+As shown in Table 3, we compare the proposed global router (“Ours”) with CUGR 2.0 [ 20], enhanced CUGR 2.0, and
+our global routing flow integrated with the previously advanced OARSMT [ 11] method (“Lin et al.”). The enhanced
+CUGR 2.0 is CUGR 2.0 with the increased edge cost for obstacles during maze routing. The cost is large enough
+to effectively make the maze routing avoid the obstacles in the sparse graphs if possible. We separately compare
+wirelength, via count, obstacle violation cost, overflow cost, and runtime. Note that the overflow cost does not include
+the obstacle violation cost.
+In Table 3, CUGR 2.0 performs poorly in terms of obstacle violations. Although the enhanced CUGR 2.0 has shown
+significant improvement, it still fails to effectively eliminate obstacle violations. In contrast, the proposed global
+routing flow (“Ours”) can reduce the final obstacle violation to zero, which proves its effectiveness. Additionally,
+“Ours” demonstrates reductions in wirelength and overflow in most test cases when compared to both the original and
+enhanced CUGR 2.0, achieving an average improvement of 1.96% in wirelength and a 28.06% reduction in overflow
+cost compared to enhanced CUGR 2.0, although with acceptable overhead in terms of via count and runtime, as more
+detours are required to navigate around obstacles. The effectiveness of obstacle elimination and overflow is primarily
+due to the challenges posed by complex obstacle distributions. In traditional algorithms, treating obstacles similarly to
+overflow complicates the balancing of costs in each stage. This disrupts the collaboration of stages in a traditional global
+routing process. Meanwhile, maze routing sparse grids in traditional global routers without OARSMT guidance also
+limit the opportunities of avoiding obstacles. In this case, addressing obstacle violations directly in the early stage and
+modifying the later stages to incorporate early guidance allows global routing stages to effectively manage obstacles.
+This is also supported by the insights presented in Section 6.5.2.
+To further evaluate the effectiveness of the proposed complete flow, we also replace the OARSMT algorithm in the
+proposed flow with the previously advanced OARSMT [ 11] (“Lin et al.” in Table 3). It shows that although both
+“Ours” and “Lin et al.” eliminate all obstacle violations in the benchmark, “Lin et al.” spends 9.21x runtime on average
+than “Ours”, with similar wirelength, via count, and overflow cost. This further demonstrates the efficiency of our
+obstacle-avoiding global routing flow with the proposed OARSMT algorithm.
+In addition, we conducted an experiment to analyze the performance of each stage. The Figure 10 illustrates a
+comparison between CUGR 2.0, enhanced CUGR 2.0, and our method ("Ours") in three stages: initial routing (IR),
+initial routing with congestion augmentation (IRCA), and rip-up and reroute (RRR). The comparison is based on the
+average values of all cases for five metrics: wirelength, via count, overflow, runtime, and obstacle violations. As shown
+in Figure 10, our initial routing exhibits a higher overflow due to our priority consideration of avoiding obstacles.
+Although traditional global routing has less overflow in the early stages, they do not effectively consider obstacles.
+This is why, in Figure 10, during initial routing, traditional routers have better wirelength and overflow, but they have
+worse obstacle violations. In later stages, without considering the obstacles in advance or the guidance for rerouting,
+transitional routers have higher difficulties handling the violations, leading to even worse wirelength and overflow, as
+well as remaining violations.
+16
+
+--- PAGE 17 ---
+APREPRINT- SEPTEMBER9, 2025
+Table 3: The comparisons with other global routers.
+BenchmarksNormalized Wirelength Normalized Via Count Normalized Overflow
+CUGR 2.0CUGR 2.0 (Lin et al.)Ours CUGR 2.0CUGR 2.0 (Lin et al.)Ours CUGR 2.0CUGR 2.0 (Lin et al.)OursEnhanced [11] Enhanced [11] Enhanced [11]
+ariane133_51 1.01 1.01 0.99 1.00 0.98 0.98 0.98 1.00 1.33 1.33 1.15 1.00
+ariane133_68 1.05 1.05 0.99 1.00 0.98 0.98 0.98 1.00 2.00 2.69 1.10 1.00
+nvdla 1.04 1.04 1.00 1.00 0.97 0.97 0.98 1.00 1.38 1.40 1.05 1.00
+mempool_tile 1.00 1.00 0.99 1.00 0.98 0.98 0.98 1.00 0.77 0.77 0.77 1.00
+bsg_chip 1.02 1.02 0.98 1.00 0.99 0.99 0.95 1.00 2.06 2.22 0.93 1.00
+mempool_group 1.00 1.03 1.00 1.00 0.96 0.96 0.97 1.00 0.69 1.19 1.00 1.00
+cluster 1.00 1.02 0.99 1.00 0.99 0.99 0.98 1.00 0.87 1.18 0.98 1.00
+ariane133_51* 1.01 1.01 0.99 1.00 0.98 0.98 0.98 1.00 2.33 3.31 2.11 1.00
+ariane133_68* 1.05 1.05 0.99 1.00 0.98 0.98 0.98 1.00 2.09 2.87 1.06 1.00
+nvdla* 1.04 1.04 1.00 1.00 0.97 0.97 0.98 1.00 1.31 1.33 1.10 1.00
+mempool_tile* 1.00 1.00 0.99 1.00 0.98 0.98 0.98 1.00 1.06 1.06 0.81 1.00
+bsg_chip* 1.02 1.02 0.98 1.00 0.99 0.99 0.95 1.00 1.97 2.26 0.91 1.00
+mempool_group* 1.00 1.03 0.99 1.00 0.96 0.96 0.97 1.00 0.69 1.19 0.99 1.00
+cluster* 1.00 1.02 0.99 1.00 0.99 0.99 0.98 1.00 0.86 1.18 0.98 1.00
+Average 1.02 1.02 0.99 1.00 0.98 0.98 0.97 1.00 1.39 1.71 1.07 1.00
+BenchmarksObstacle Violation Normalized Total Runtime
+CUGR 2.0CUGR 2.0 (Lin et al.)Ours CUGR 2.0CUGR 2.0 (Lin et al.)OursEnhanced [11] Enhanced [11]
+ariane133_51 0.2k 0.2k 0 0 0.80 0.79 7.33 1.00
+ariane133_68 6.3k 5.7k 0 0 0.90 0.91 8.91 1.00
+nvdla 0.4k 0.2k 0 0 0.88 0.89 5.81 1.00
+mempool_tile 0.5k 0.5k 0 0 0.84 0.83 23.72 1.00
+bsg_chip 27.1k 25.1k 0 0 0.81 0.78 10.78 1.00
+mempool_group 1777.7k 3.9k 0 0 0.71 0.72 2.05 1.00
+cluster 2531.8k 9.5k 0 0 0.83 0.82 1.71 1.00
+ariane133_51* 0.2k 0.2k 0 0 0.79 1.05 8.61 1.00
+ariane133_68* 7.9k 7.1k 0 0 0.78 0.87 11.34 1.00
+nvdla* 0.4k 0.2k 0 0 0.77 0.89 5.75 1.00
+mempool_tile* 0.5k 0.5k 0 0 0.75 0.95 28.43 1.00
+bsg_chip* 25.1k 22.8k 0 0 0.90 1.07 11.00 1.00
+mempool_group* 1778.1k 3.8k 0 0 0.70 0.77 1.96 1.00
+cluster* 2559.9k 11.4k 0 0 0.81 0.79 1.53 1.00
+Average 622.57k 6.51k 0 0 0.81 0.87 9.21 1.00
+• The Lin et al. is our proposed obstacle-avoiding global routing flow with the previously advanced OARSMT [11].
+• In the benchmark, cases without “*” represent obstacles that only include macro obstacles, while those with “*” include both
+macro obstacles and an additional 60 randomly generated obstacles.
+/uni0000002c/uni00000035 /uni0000002c/uni00000035/uni00000026/uni00000024 /uni00000035/uni00000035/uni00000035
+/uni0000003a/uni0000004c/uni00000055/uni00000048/uni0000004f/uni00000048/uni00000051/uni0000004a/uni00000057/uni0000004b/uni00000013/uni00000011/uni0000001c/uni00000013/uni00000013/uni00000011/uni0000001c/uni00000018/uni00000014/uni00000011/uni00000013/uni00000013/uni00000031/uni00000052/uni00000055/uni00000050/uni00000044/uni0000004f/uni0000004c/uni0000005d/uni00000048/uni00000047/uni00000003/uni00000035/uni00000044/uni00000057/uni0000004c/uni00000052/uni0000002c/uni00000035 /uni0000002c/uni00000035/uni00000026/uni00000024 /uni00000035/uni00000035/uni00000035
+/uni00000039/uni0000004c/uni00000044/uni00000003/uni00000026/uni00000052/uni00000058/uni00000051/uni00000057/uni00000013/uni00000011/uni0000001c/uni00000013/uni00000013/uni00000011/uni0000001c/uni00000016/uni00000013/uni00000011/uni0000001c/uni00000019/uni00000013/uni00000011/uni0000001c/uni0000001c
+/uni0000002c/uni00000035 /uni0000002c/uni00000035/uni00000026/uni00000024 /uni00000035/uni00000035/uni00000035
+/uni00000032/uni00000059/uni00000048/uni00000055/uni00000049/uni0000004f/uni00000052/uni0000005a/uni00000013/uni00000011/uni00000013/uni00000013/uni00000011/uni00000018/uni00000014/uni00000011/uni00000013/uni00000014/uni00000011/uni00000018
+/uni0000002c/uni00000035 /uni0000002c/uni00000035/uni00000026/uni00000024 /uni00000035/uni00000035/uni00000035
+/uni00000035/uni00000058/uni00000051/uni00000057/uni0000004c/uni00000050/uni00000048/uni00000013/uni00000011/uni00000013/uni00000013/uni00000011/uni00000018/uni00000014/uni00000011/uni00000013/uni00000014/uni00000011/uni00000018
+/uni0000002c/uni00000035 /uni0000002c/uni00000035/uni00000026/uni00000024 /uni00000035/uni00000035/uni00000035
+/uni00000032/uni00000045/uni00000056/uni00000057/uni00000044/uni00000046/uni0000004f/uni00000048/uni00000003/uni00000039/uni0000004c/uni00000052/uni0000004f/uni00000044/uni00000057/uni0000004c/uni00000052/uni00000051/uni00000056/uni00000014/uni00000013/uni00000013/uni00000014/uni00000013/uni00000015/uni00000014/uni00000013/uni00000017/uni00000014/uni00000013/uni00000019/uni00000039/uni0000004c/uni00000052/uni0000004f/uni00000044/uni00000057/uni0000004c/uni00000052/uni00000051/uni00000056/uni00000026/uni00000038/uni0000002a/uni00000035/uni00000003/uni00000015/uni00000011/uni00000013 /uni00000026/uni00000038/uni0000002a/uni00000035/uni00000003/uni00000015/uni00000011/uni00000013/uni00000003/uni00000028/uni00000051/uni0000004b/uni00000044/uni00000051/uni00000046/uni00000048/uni00000047 /uni00000032/uni00000058/uni00000055/uni00000056
+Figure 10: Comparison of CUGR 2.0, CUGR 2.0 enhanced, and proposed method across different stages in Wirelength,
+Via Count, Overflow, Runtime and Obstacle Violations.
+6.5 Obstacle-Avoiding Global Routing Insight Analysis
+In addition to the results of the complete flow, we also analyze the insides, including runtime breakdown, the comparisons
+for the initial routing step, the comparisons of using different graphs during maze routing, the effectiveness of OARSMT-
+guided sparse maze routing, and ablation experiments isolating rule-based OARSMT and proposed maze routing
+separately.
+6.5.1 Runtime Breakdown
+To further understand the runtime characteristics of the proposed global routing flow, we provide a detailed runtime
+breakdown analysis for each stage across different benchmarks. As shown in Figure 11, similar as transitional flows,
+the rip-up and reroute step consumes the largest portion of the runtime. Within this step, almost all the runtime is spent
+by OARSMT-guided sparse maze routing. In contrast, even for large cases, the final obstacle-aware sparse maze routing
+consumes no more than 0.14% of the total runtime in the worst-case scenario.
+17
+
+--- PAGE 18 ---
+APREPRINT- SEPTEMBER9, 2025
+Figure 11: Runtime breakdown of the proposed flow across benchmarks, showing the percentage distribution of four
+stages: OARSMT generation, pattern routing, OARSMT-guided sparse maze routing, and obstacle-aware sparse maze
+routing.
+6.5.2 Comparisons of Different OARSMT Algorithms for Initial Routing
+Next, Figure 12 illustrates the obstacle violations and runtime ratio of initial routing using the previously advanced
+OARSMT (“Lin et al.”) and our initial routing (“Ours”) to CUGR 2.0. Our initial routing has from 70% to 95% fewer
+obstacle violations than CUGR 2.0, from 16% to 71% fewer than “Lin et al.”. “Lin et al.” is unable to generate effective
+solutions in some cases, which results in a higher obstacle violation cost during the initial routing phase compared to
+“Ours”. Furthermore, “Ours” has ∼28x - 177x speedup compared with “Lin et al.”, with an average of 149x. This again
+indicates the advantages of the proposed OARSMT algorithm on quality and speed towards complete designs.
+Figure 12: Obstacle violation and runtime ratio of the initial routing using the Lin et al. OARSMT and our initial
+routing to the CUGR 2.0.
+6.5.3 Comparisons of Using Different Graphs during Maze Routing
+Then, the comparisons between different rip-up and reroute approaches are analyzed. Table 4 shows the normalized
+metrics for conventional maze routing with dense routing graphs, compared to the proposed rip-up and reroute step,
+which includes OARSMT-guided sparse maze routing and obstacle-aware sparse maze routing. The initial routing
+steps both apply the proposed algorithms. It can be noticed that, although using dense routing graphs in conventional
+maze routing can have better wirelength and overflow, it results in an average 71x increase in running time. For the
+second-largest benchmarkmempool_group, the proposed method requires approximately only one hour of runtime,
+whereas using conventional maze routing takes over 3 days. For the largest caseclauster, the conventional maze routing
+cannot be finished in 4 days.
+Due to the large runtime, particularly for complex cases, using dense graphs for maze routing is impractical, and the
+proposed approach is efficient.
+18
+
+--- PAGE 19 ---
+APREPRINT- SEPTEMBER9, 2025
+Table 4: The comparison of normalized results of conventional maze routing with dense routing graphs to the proposed
+rip-up and reroute step, under the same initial routing flow. (Both methods have no obstacle violation)
+BenchmarkNormalized
+WirelengthNormalized
+Via CountNormalized
+OverflowNormalized
+Runtime
+ariane133_51 0.998 1.001 1.16 66
+ariane133_68 0.985 1.006 0.83 66
+nvdla 0.996 1.038 0.85 87
+mempool_tile 0.999 1.005 0.90 55
+bsg_chip 0.994 1.012 0.46 76
+mempool_group 0.999 1.248 0.86 77
+cluster - - - Needs≥4 Days
+Average 0.995 1.052 0.84 71
+6.5.4 Effectiveness Analysis of OARSMT-Guided Sparse Maze Routing
+Furthermore, we analyzed the effectiveness of OARSMT-guided sparse maze routing in obstacle violations and overflow.
+As shown in Figure 13, it illustrates obstacle violations and the overflow ratio of our obstacle-avoiding global routing
+flow without obstacle-aware sparse maze routing compared to the enhanced CUGR 2.0. The proposed OARSMT-
+guided sparse maze routing can completely eliminate obstacle violations in 4 cases. For the remaining 3 larger cases,
+although they are also almost cleared, their violations are significantly less than the enhanced CUGR 2.0. Except for
+mempool_tile, our OARSMT-guided sparse maze routing outperforms the enhanced CUGR2.0 in all other cases, with
+the best improvement reaching 58.7% and the average improvement being 15.3%. This shows that using the proposed
+OARSMT algorithm to consider obstacles in the early stage and provide guidance for maze routing, the efficiency of
+avoiding the obstacles in for rip-up and reroute can be improved.
+Figure 13: Obstacle violation and overflow ratio of the proposed flow after OARSMT-guided sparse maze routing to the
+enhanced CUGR 2.0.
+6.5.5 Ablation Experiments
+Finally, we conduct an ablation study by isolating the rule-based OARSMT and our proposed maze routing, respectively.
+We calculated the average values of five metrics across all testcases for three methods: wirelength, via count, overflow,
+runtime, and obstacle violations. All metrics except obstacle violations are normalized ratios relative to our method. As
+shown in Figure 14, the performance of using only the rule-based OARSMT method is worse than “Ours”. Although
+the proposed OARSMT algorithm can handle most obstacles during tree generation, without the collaboration of the
+proposed maze routing, conventional sparse maze routing cannot leverage the guidance from our OARSMT structures,
+and thus, it cannot well handle the OARSMTs by its routing graph, leaving residual violations. On the other hand, only
+using the proposed maze routing without OARSMT generation also failed to provide the best results. As there is no
+guidance from OARSMT in the early stages, the obstacles are intensively considered during the maze routing step,
+where there are fewer opportunities to adjust the routing compared with the early steps. This results in higher overflow.
+This shows that both the OARSMT and the proposed maze routing are indispensable components, and applying them
+together can efficiently and synergistically handle the obstacles without scarifying much wirelength and via count.
+19
+
+--- PAGE 20 ---
+APREPRINT- SEPTEMBER9, 2025
+Figure 14: Ablation study on routing performance.
+6.6 Discussions of Optimality and Legality of the Proposed OARSMT Algorithm
+In this section, we discuss the optimality and legality of the proposed OARSMT algorithm in Section 4.3 based on the
+experimental results.
+For optimality, the proposed OARSMT algorithm is designed to support efficient obstacle-avoiding routing in practical
+scenarios. As the proposed algorithm spends polynomial time, it does not guarantee optimal solutions under the NP-hard
+nature of the OARSMT problem. However, the proposed algorithm is still able to provide slightly better solutions
+compared to previous works with higher efficiency, which is important for modern large-scale designs.
+For legality, proving the proposed OARSMT algorithm can provide legal solutions for all cases mathematically is
+challenging. However, extensive experimental results (Tables 1 and 2) show that the proposed algorithm successfully
+avoids obstacles for all nets in the tested benchmarks, including the industrial testcases. This proves the effectiveness in
+practice. Even though there might be some corner cases in theory, where the OARSMT algorithm fails to provide a
+valid solution, its probability is quite limited (and it does not actually happen in the experiments). Moreover, these
+corner cases can also be resolved by rip-up and reroute step in the overall global routing flow. Note that there are
+obstacles violations during the initial routing step (such as Figures 10 and 12) in the proposed global routing flow, but
+these are different from the discussed theoretical corner cases. This is mainly due to the fact that when generating an
+OARSMT for a net during the initial routing, only obstacles within the net’s bounding box are considered to improve
+the efficiency, according to Section 5.1.
+7 Conclusion
+This work proposes an effective obstacle-avoiding global routing flow. Leveraging the proposed rule-based OARSMT
+algorithm in initial routing, it significantly reduces the obstacle violations in the early stage. By proposing the OARSMT-
+guided sparse maze routing and obstacle-aware sparse maze routing in rip-up and reroute, the obstacle violations are
+effectively eliminated. Compared with the previously advanced OARSMT algorithm, with limited wirelength overhead,
+the proposed OARSMT algorithm achieves ∼10x–2700x and ∼150x–5800x runtime speedup on randomized testcases
+and standard benchmarks, respectively. Compared with the previously advanced enhanced global router CUGR 2.0,
+the proposed obstacle-avoiding global router successfully eliminates obstacle violations, and reduces wirelength and
+overflow cost on the modified ISPD 2024 benchmarks, with limited via count and runtime overhead. In addition, it
+achieves an average improvement of 1.96% in wirelength and a reduction of 28.06% in overflow cost.
+References
+[1]Chris Chu and Yiu-Chung Wong. FLUTE: Fast Lookup Table Based Rectilinear Steiner Minimal Tree Algorithm
+for VLSI Design.IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems, 27(1):70–83,
+2008.
+[2]K. Clarkson, S. Kapoor, and P. Vaidya. Rectilinear Shortest Paths through Polygonal Obstacles in O(n(Logn)2)
+Time. InThird Annual Symposium on Computational Geometry(1987), page 251–257, New York, NY , USA,
+1987. ACM.
+[3]Yang Yang, Qi Zhu, Tong Jing, Xianlong Hong, and Yin Wang. Rectilinear Steiner Minimal Tree Among
+Obstacles.International Conference on ASIC, 1:348–351, 2003.
+20
+
+--- PAGE 21 ---
+APREPRINT- SEPTEMBER9, 2025
+[4]Chung-Wei Lin, Szu-Yu Chen, Chi-Feng Li, Yao-Wen Chang, and Chia-Lin Yang. Obstacle-Avoiding Rectilinear
+Steiner Tree Construction Based on Spanning Graphs.IEEE Transactions on Computer-Aided Design of Integrated
+Circuits and Systems, 27(4):643–653, 2008.
+[5]Gaurav Ajwani, Chris Chu, and Wai-Kei Mak. FOARS: FLUTE Based Obstacle-Avoiding Rectilinear Steiner Tree
+Construction.IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems, 30(2):194–204,
+2011.
+[6]Zhe Feng, Yu Hu, Tong Jing, Xianlong Hong, Xiaodong Hu, and Guiying Yan. An O(Nlogn) Algorithm for
+Obstacle-Avoiding Routing Tree Construction in the lambda-Geometry Plane. InInternational Symposium on
+Physical Design(2006), page 48–55, New York, NY , USA, 2006. ACM.
+[7]Chung-Wei Lin, Shih-Lun Huang, Kai-Chi Hsu, Meng-Xiang Lee, and Yao-Wen Chang. Multilayer Obstacle-
+Avoiding Rectilinear Steiner Tree Construction Based on Spanning Graphs.IEEE Transactions on Computer-Aided
+Design of Integrated Circuits and Systems, 27(11):2007–2016, 2008.
+[8]P. Ghosal, A. Das, and S. Das. Obstacle aware rmst generation using non-manhattan routing for 3d ics. In
+N. Meghanathan, D. Nagamalai, and N. Chaki, editors,Advances in Computing and Information Technology
+(2013), volume 178 ofAdvances in Intelligent Systems and Computing, page 657–666. Springer, Berlin, Heidelberg,
+2013.
+[9]P. Ghosal, S. Das, and A. Das. A novel algorithm for obstacle aware rmst construction during routing in
+3d ics. In N. Meghanathan, D. Nagamalai, and N. Chaki, editors,Advances in Computing and Information
+Technology(2013), volume 177 ofAdvances in Intelligent Systems and Computing, page 649–658. Springer,
+Berlin, Heidelberg, 2013.
+[10] Chih-Hung Liu, Chun-Xun Lin, I-Che Chen, D. T. Lee, and Ting-Chi Wang. Efficient Multilayer Obstacle-
+Avoiding Rectilinear Steiner Tree Construction Based on Geometric Reduction.IEEE Transactions on Computer-
+Aided Design of Integrated Circuits and Systems, 33(12):1928–1941, 2014.
+[11] Kuen-Wey Lin, Yeh-Sheng Lin, Yih-Lang Li, and Rung-Bin Lin. A Maze Routing-Based Methodology With
+Bounded Exploration and Path-Assessed Retracing for Constrained Multilayer Obstacle-Avoiding Rectilinear
+Steiner Tree Construction.ACM Transactions on Design Automation of Electronic Systems, 23(4):1–26, 2018.
+[12] Po-Yan Chen, Bing-Ting Ke, Tai-Cheng Lee, I-Ching Tsai, Tai-Wei Kung, Li-Yi Lin, En-Cheng Liu, Yun-Chih
+Chang, Yih-Lang Li, and Mango C.-T. Chao. A Reinforcement Learning Agent for Obstacle-Avoiding Rectilinear
+Steiner Tree Construction. InInternational Symposium on Physical Design(2022), page 107–115, New York, NY ,
+USA, 2022. ACM.
+[13] Min Pan and Chris Chu. Fastroute: A step to integrate global routing into placement. InIEEE/ACM International
+Conference on Computer-Aided Design(2006), page 464–471, New York, NY , USA, 2006. ACM.
+[14] Yue Xu, Yanheng Zhang, and Chris Chu. Fastroute 4.0: Global router with efficient via minimization. InAsia and
+South Pacific Design Automation Conference(2009), page 576–581, Yokohama, Japan, 2009. IEEE Press.
+[15] Jhih-Rong Gao, Pei-Ci Wu, and Ting-Chi Wang. A New Global Router for Modern Designs. InAsia and South
+Pacific Design Automation Conference(2008), page 232–237, Washington, DC, USA, 2008. IEEE Press.
+[16] Yen-Jung Chang, Yu-Ting Lee, and Ting-Chi Wang. NTHU-Route 2.0: A Fast and Stable Global Router. In
+IEEE/ACM International Conference on Computer-Aided Design(2008), pages 338–343, New York, NY , USA,
+2008. IEEE Press.
+[17] Jarrod A. Roy and Igor L. Markov. High-Performance Routing at the Nanometer Scale.IEEE Transactions on
+Computer-Aided Design of Integrated Circuits and Systems, 27(6):1066–1077, 2008.
+[18] Tai-Hsuan Wu, Azadeh Davoodi, and Jeffrey T. Linderoth. Grip: Scalable 3d global routing using integer
+programming. InAnnual Design Automation Conference(2009), page 320–325, New York, NY , USA, 2009.
+ACM.
+[19] Yue Xu and Chris Chu. Mgr: Multi-level global router. InProceedings of the International Conference on
+Computer-Aided Design(2011), page 250–255, San Jose, CA, USA, 2011. IEEE Press.
+[20] Jinwei Liu and Evangeline F. Y . Young. Edge: Efficient dag-based global routing engine. InProceedings of the
+60th Annual ACM/IEEE Design Automation Conference(2023), page 1–6, San Francisco, CA, USA, 2023. IEEE
+Press.
+[21] Tiancheng Zhang, Zhipeng Lü, and Junwen Ding. Guiding solution based local search for obstacle-avoiding
+rectilinear steiner minimal tree problem.IEEE Transactions on Emerging Topics in Computational Intelligence,
+8(1):440–453, 2024.
+21
+
+--- PAGE 22 ---
+APREPRINT- SEPTEMBER9, 2025
+[22] DIMACS Implementation Challenge in Collaboration with ICERM: Steiner Tree Problems. https://dimacs11.
+zib.de/downloads.html, 2016.
+[23] CUHK-EDA Group. cu-gr-2: An open-source global router. https://github.com/cuhk-eda/cu-gr-2.git ,
+2023.
+[24] Rongjian Liang, Anthony Agnesina, Wen-Hao Liu, and Haoxing Ren. Gpu/ml-enhanced large scale global routing
+contest. InInternational Symposium on Physical Design(2024), page 269–274, New York, NY , USA, 2024.
+ACM.
+22

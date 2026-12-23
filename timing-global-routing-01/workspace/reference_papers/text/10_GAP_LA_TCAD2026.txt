@@ -1,0 +1,1083 @@
+--- PAGE 1 ---
+1
+GAP-LA: G PU-A ccelerated P erformance-Driven L ayer A ssignment
+Chunyuan Zhao, Zizheng Guo, Zuodong Zhang, Yibo Lin,Member, IEEE
+Abstract—Layer assignment is critical for global routing of
+VLSI circuits. It converts 2D routing paths into 3D routing
+solutions by determining the proper metal layer for each routing
+segments to minimize congestion and via count. As different
+layers have different unit resistance and capacitance, layer
+assignment also has significant impacts to timing and power. With
+growing design complexity, it becomes increasingly challenging to
+simultaneously optimize timing, power, and congestion efficiently.
+Existing studies are mostly limited to a subset of objectives.
+In this paper, we propose a GPU-accelerated performance-
+driven layer assignment framework,GAP-LA, for holistic op-
+timization the aforementioned objectives. Experimental results
+demonstrate that we can achieve 0.3%-9.9% better worst neg-
+ative slack (WNS) and 2.0%-5.4% better total negative slack
+(TNS) while maintaining power and congestion with competitive
+runtime compared with ISPD 2025 contest winners, especially on
+designs with up to 12 millions of nets. We also apply our method
+to the 2D net topology of ISPD 2025 contest winners. Compared
+with their original flow, we achieve 8.5%-18.3% better WNS and
+2.0%-5.1% better TNS.
+Index Terms—Physical design, Global routing, Layer assign-
+ment, Timing, Power, GPU acceleration.
+I. INTRODUCTION
+Global routing is an important step in modern very-large-
+scale-integrated (VLSI) physical design flow. It partitions the
+layout into a set of GCells and finds a GCell-level routing
+solution of each signal net. The solution serves as early routing
+planning for the detailed routing stage and offers fast metric
+feedback such as congestion for the placement stage. Figure 1
+presents a typical 2D global routing flow, which can be divided
+into 2 phases: 2D routing and layer assignment. 2D routing
+decides the connections between components while optimizing
+wirelength and congestion by projecting 3D routing resources
+into a 2D resource model. After that, layer assignment is
+invoked to assign those 2D routing segments to proper layers
+to generate the expected 3D global routing solution while
+minimizing congestion and via count.
+To achieve better design performance, layer assignment
+needs to optimize for timing and power instead of those
+indirect metrics. Timing is determined by cell delay and net
+This project is supported in part by Natural Science Foundation of Beijing,
+China (Grant No. Z230002), National Science and Technology Major Project
+(2021ZD0114702), and the 111 project (B18001).
+C. Zhao is with the School of Integrated Circuits, Peking University, Beijing
+100871, China.
+Z. Guo is with the School of Integrated Circuits, Peking University,
+Beijing 100871, China and Institute of Electronic Design Automation, Peking
+University, Wuxi 221000, China.
+Z. Zhang is with Institute of Electronic Design Automation, Peking Uni-
+versity, Wuxi 221000, China.
+Y . Lin is with the School of Integrated Circuits, Peking University,
+Beijing 100871, China, Institute of Electronic Design Automation, Peking
+University, Wuxi 221000, China, and Beijing Advanced Innovation Center
+for Integrated Circuits, Beijing 100871, China. Corresponding author: Yibo
+Lin (yibolin@pku.edu.cn)
+Placement Solution
+2D Routing 
+Layer Assignment
+Global Routing SolutionFig. 1: Typical 2D global routing flow [4].
+delay, which are highly correlated to the parasitic resistance
+and capacitance of nets. Power is correlated to the parasitic
+capacitance of nets. As unit resistance and capacitance of low
+metal layers can be several times larger than high metal layers,
+layer assignment can have significant impacts to timing and
+power.
+Prior works on layer assignment can be roughly cate-
+gorized into congestion-driven and delay-driven approaches.
+Congestion-driven layer assignment focuses on net ordering,
+escaping local optima strategies and refinement process to
+minimizing congestion. Lee and Wang [1] design net ordering
+strategy considering net wirelength, number of pins and aver-
+age density. They also apply a dynamic programming method
+and an examination method to avoid violating congestion
+constraints. In [2], they take via capacity proposed by [3] and
+bending point cost into account for a better congestion in more
+accurate resource model. FastRoute [4] further introduces an
+edge order strategy in layer assignment process. [5], [6] use
+negotiation-based method to penalize congestion region to
+escape local optima and [6] introduces layer shifting method
+to refine after rip-up and re-assign process. To avoid solution
+space being restricted by net ordering, COALA [7] assigns
+wires concurrently. [8]–[11] integrate layer assignment into 2D
+routing to optimize congestion in 3D resource model directly.
+Delay-driven layer assignment focuses on minimizing max-
+imal or average delay of routing segments under congestion
+constraints. [12], [13] prioritize nets with large delay and
+formulate the delay optimization problem as an ILP prob-
+lem. [14]–[17] take coupling effect, slew and non-default-
+rule routing into account to better handle delay optimization
+problem in advanced technology node. They also apply edge
+weighting strategy to optimize maximal and average delay of
+sinks effectively. It usually takes around ten minutes for those
+CPU layer assignment frameworks to handle the design with
+around ten million pins and one million GCells.
+However, the aforementioned methods still face challenges,
+such as insufficient runtime efficiency in modern large-scale
+designs and the neglect of direct optimization of timing
+metrics like TNS and WNS. To optimize TNS and WNS,
+layer assignment is desired to have a comprehensive analysis
+across the entire circuit design and introduce effective opti-
+mization strategy instead of only considering maximal and
+average delay. As design complexity and scale grows, layer
+assignment on CPU is facing runtime efficiency problem. In
+recent years, GPU acceleration techniques have demonstratedarXiv:2507.13375v2  [cs.AR]  7 Jan 2026
+
+--- PAGE 2 ---
+2
+significant potential in physical design (PD). Leveraging the
+massive parallel computing power of GPUs, the runtime of
+many traditional problems has been reduced by tens of times,
+particularly in the placement [18]–[23] and routing [9], [10],
+[24]–[26] stages. However, very few research has explored
+efficient optimization of timing and power in layer assignment
+with GPU acceleration.
+To tackle the performance optimization of such challenging
+cases, we proposeGAP-LA, which utilizes different strategies
+and GPU-accelerated layer assignment kernels to achieve high-
+quality 3D global routing solution.
+We summarize our main contributions as follows:
+•We present a performance-driven layer assignment frame-
+workGAP-LAwith GPU acceleration. In this framework,
+we consider net delay and net capacitance to optimize
+timing and power.
+•We propose a net ordering strategy considering timing
+information reported by static timing analysis to priori-
+tize the timing critical nets for explicit WNS and TNS
+optimization effectively.
+•We propose a look ahead strategy to handle delay cost
+in tree dynamic programming-based layer assignment
+method and fully accelerate the assignment process with
+GPU.
+Experimental results show that, compared with the top-3
+winners in ISPD25 Contest [27], our method achieve 0.3%-
+9.9% better WNS and 2.0%-5.4% better TNS while maintain-
+ing comparable power consumption and congestion.
+The rest of the paper is organized as follows. Section II
+introduces the background of our performance-driven layer as-
+signment algorithms and the problem formulation. Section III
+explains our strategies and GPU kernels used inGAP-LA.
+Section IV validates our approach with comprehensive exper-
+imental results. Section V concludes our paper.
+II. PRELIMINARIES
+A. GCell in Global Routing
+In the modern physical design flow, as demonstrated in
+Figure 2, the 3D multi-layer design is partitioned into small
+rectangular units called GCells by (usually evenly spaced)
+horizontal and vertical grid lines. To align with the actual man-
+ufacture, routing segments are constrained to this grid graph
+and each edge is assigned a capacity value to characterize
+its available routing resource. We denote the edge between
+pinGCell
+wire
+ viaLayer 2
+Layer 1Layer 3
+Fig. 2: GCell grid graph in global routing.
+(a)
+Layer 2
+Layer 1Layer 3
+ (b)
+Fig. 3: (a) 2D global routing solution for a net. (b) 3D global
+routing solution after layer assignment process.
+2D Global Routing Solution
+Static Timing Analysis
+Critical Net Selection
+3D Global Routing Solution
+Netlist,Routing Graph
+Net Ordering Scheduling
+Net Batching Scheduling
+Layer Assignment
+Fig. 4: The overall framework ofGAP-LA.
+two GCells on the same layer wire and the edge between
+two GCells on the adjacent layers via. In a traditional global
+routing flow, the router finds a 2D solution and then applies
+layer assignment to get a well optimized 3D solution.
+B. Layer Assignment
+Layer assignment typically takes a GCell grid graph with
+GCell edge capacity, a netlist and an optimized 2D global
+routing solution as input and assigns each 2D routing segment
+to a certain layer to generate a 3D global routing solution. As
+illustrated in Figure 3a and Figure 3b, the layer assignment
+process successfully derives a 3D solution. Notably, this newly
+obtained 3D solution maintains the exact same projection as
+the input 2D solution. A typical layer assignment flow reorders
+the input nets and performs tree dynamic programming kernel
+to optimize each net in sequential order. The common objec-
+tive is usually weighted sum of total overflow and via count.
+In performance-driven layer assignment problem, the objective
+also involves worst negative slack (WNS), total negative slack
+(TNS) and power consumption, which are reported by static
+timing analysis and power analysis tool.
+C. Static Timing Analysis
+Static timing analysis (STA) is an essential step to ensure
+the performance of the design during the physical design
+flow. It represents the circuit as a directed acyclic graphs
+(DAG), where nodes denote pins of circuit components and
+edges denote pin interconnects. A typical STA engine performs
+timing propagation to obtain arrival time, required arrival time,
+slack, and eventually critical paths. After these two steps,
+slack of pins, critical paths and other timing information are
+reported. The slack of a pin is the difference between its
+required arrival time and arrival time and describes the extent
+of timing violation of the pin. The critical path of a primary
+
+--- PAGE 3 ---
+3
+output leads to the longest delay and worst slack from primary
+input to it. Many different kinds of delay models can be
+used by an STA engine. In our framework, we compute cell
+delays though the nonlinear delay model (NLDM) based on
+2D lookup tables with load and slew indices and Elmore delay
+model [28] is applied to get net delay. These models are widely
+used in recent academic research and contests.
+D. Problem Formulation
+Given a layout partitioned into rectangular subregions
+(GCells) by a set of horizontal and vertical grid lines, and
+a GCell-level 2D routing solution for nets, preformance-
+driven layer assignment determines a 3D routing solution for
+each net. The process simultaneously optimizes WNS, TNS,
+power consumption, and total overflow. Critically, the planar
+projection of the 3D result must strictly match the input 2D
+solution.
+E. Evaluation Metrics
+In this work, we follow the same evaluation method as
+the ISPD25 Performance-driven Large Scale Global Routing
+Contest [27], which is defined as follows:
+Quality score: Quality score is defined by the weighted sum
+of WNS, TNS, power consumption and total overflow,
+w1·(WNS−r 1)+w 2·TNS−r 2
+Nend+w3·(pow−r 3)+w 4·tof,
+(1)
+wherew 1, w2, w3, w4are input for each design to adjust the
+weights of different metrics andr 1, r2, r3are input reference
+metric value.N endis the number of end points in the design
+andtofis total overflow of all the GCell edges. The end points
+usually indicate the primary outputs and D-pins of flip-flops
+in the design. In our evaluation flow, WNS, TNS and power
+are reported by open source tool OpenROAD [29]. Note that,
+value ofr 1, r2, r3does not influence the comparison among
+different solutions because value ofw 1·r1, w2·r2, w3·r3is
+constant.
+Overflow: For a GCell edgeeon layerl, its overflow is
+usually computed with its demanddand capacitycin previous
+works as follows,
+of=max{0, d−c}.(2)
+To align with ISPD25 Contest evaluation metrics [27], we use
+of=ofw(l)·es(d−c)(3)
+as its overflow, wheresis0.5forc >0,1.5forc= 0, and
+ofw(l)denotes the overflow weight of layerl, which is given
+in the benchmark. The overflow metrics in Eq. 3 is better than
+that in Eq. 2, because it penalizes a highly congested edge in
+the routing solution, which makes it very difficult to resolve
+design rule violations in the detailed routing stage.
+III. ALGORITHMS
+Figure 4 illustrates the overall framework ofGAP-LA,
+which takes a netlist, routing graph, and 2D global routing
+solution as inputs and ultimately generates a well-optimized
+PI-1
+PI-2
+PI-3PO-1
+PO-2
+critical path 1 critical path 2n1
+n2
+n3n4
+n5n6
+n7Fig. 5: An example of critical paths in the static timing analysis
+graph.
+3D global routing solution. After loading the netlist, global
+routing graph, and 2D solution data, we conduct a static
+timing analysis on the GPU usingHeteroSTA[30]–[32].
+Leveraging the timing report, we identify critical nets and pri-
+oritize their assignment. Guided by net criticality insights, we
+carefully implement net ordering to enhance both performance
+and overflow outcomes. Next, we generate multiple net batches
+based on this ordering and perform parallel layer assignment
+for nets within the same batch on the GPU. Finally, our
+framework yields a 3D global routing solution with optimized
+performance metrics.
+A. Critical Net Analysis-based Net Ordering and Batching
+Strategy
+The delay of critical paths is of paramount importance for
+design timing closure, and our solution aims to minimize
+critical path delay as much as possible. However, since existing
+work often adopts net-based [1], [2], [4], [5], [15] or edge-
+based [6] optimization strategies for layer assignment, the
+delay of critical paths cannot be optimized directly. Therefore,
+identifying the criticality of each net is essential for our net-
+based approach.
+Figure 5 depicts an example of a static timing analysis
+graph with three primary inputs and two primary outputs. Our
+Algorithm 1Critical Net Analysis-based Net Ordering and
+Batching Strategy.
+Require:netlistN, 2D routing solutionGRS-2D,
+average resistance of unit length metalr avg,
+average capacitance of unit length metalc avg,
+static timing analysis engine STA, semi-critical slack
+ratioα,thresholdth
+Ensure:BatchesBS
+1:PinSlack, CritPaths←STA(GRS-2D,r avg,cavg,α)
+2:C N←CountCritPaths(N,CritPaths)
+3:N c, Ns, Nn←Divide(N,C N,PinSlack,th)
+4:{S c,0, Sc,1...} ←Partition(S c, CN)
+5:{S s,0, Ss,1, ...} ←Partition(S n, PinSlack)
+6:BS c←GetBatch({S c,0, Sc,1, ...})
+7:BS s←GetBatch({S s,0, Ss,1, ...})
+8:BS n←GetBatch(S n)
+9:BS←Concat(BS c, BS s, BS n)
+
+--- PAGE 4 ---
+4
+(a)
+5
+7432 1
+6 (b)
+Fig. 6: (a) The original 2D routing structure. Net 1 has 2 nodes
+and net 2 has 4 nodes. (b) Our layer assignment directed tree.
+Net 1 has 2 nodes and net 2 has 5 nodes.
+static timing analysis engine reports one critical path for each
+endpoint. Critical path 1 traverses netsn 2, n4, andn 6while
+critical path 2 traverses netsn 2, n5, andn 7. We define net
+criticality as the number of critical paths traversing the net. In
+example shown in Figure 5, netn 2exhibits the highest critical-
+ity, whereas netsn 4, n5, n6andn 7have lower criticality, and
+all other nets have the lowest criticality. Intuitively, optimizing
+a net with higher criticality yields greater benefits, as it may
+dominate the arrival times of multiple primary outputs.
+In a typical sequential layer assignment flow, net ordering
+is a crucial determinant of the final routing solution quality.
+We prioritize the critical nets identified earlier, as they exert
+the most significant impact on the arrival times of primary
+outputs. In our flow, the static timing analysis engine reports
+the top-1 worst critical paths of every primary output with
+slack worse than0.7×WNS. Nets traversed by more than
+three relevant critical paths are designated as critical nets.
+For each net, we define its net slack as the minimum slack
+value among its pins. After processing these critical nets, nets
+with critical net slack(worse than0.7×WNS) become critical,
+as low slack indicates they may dominate critical paths if
+the delay of original critical paths is reduced by assigning
+relevant nets to upper layers. We call these nets semi-critical
+nets. As an illustrated in Figure 5, after optimizing critical nets
+n2, n4, n5, n6andn 7, netn 3may dominate the arrival time
+of PO-2, so that it should be prioritized. Layer assignment for
+slack = -100
+slack = -1
+111
+0.01
+sink 1sink 2
+(a)
+1+ exp1
+ −10 · x − 0.31
+
+2025/ 6/13 15: 07 Desmos | 图形计算器
+https://www.desmos.com/calculator?lang=zh-CN 1/2Slack / WNSweight (b)
+Fig. 7: (a) Direct tree edge weighting. (b) Pin weight is the
+logistic function of itsslack
+WNS.
+5 43
+6 7C3
+C4 C5 R45R34
+R46
+R67 C6 C7Fig. 8: RC tree of net 2 in Figure 6b.
+the remaining nets follows subsequently.
+However, the strategy described above is purely sequential
+and must be adapted for parallel computing. Our observa-
+tions indicate that nets with similar criticality and slack have
+comparable impacts on final design performance. As a result,
+strict net ordering should be relaxed: we partition the net
+set into multiple subsets, enabling parallel assignment within
+each subset with minimal quality degradation. For critical and
+semi-critical nets, letCdenote the maximum criticality. We
+place nets with criticality[C, C]into the first subset,C
+2, C
+into the second subsets,C
+4,C
+2
+into the third subsets and so
+on. For other nets with bad slack, we place nets with slack
+[WNS, WNS]into the first subset,[0.99·WNS, WNS)into
+the second subset,[0.96·WNS,0.99·WNS)into the third
+subset and so on. For non-critical nets (better than0.7×WNS),
+we employ a traditional congestion-driven strategy instead,
+as these nets are far less likely to degrade design perfor-
+mance. Algorithm 1 outlines our critical net analysis-based
+net ordering and batching strategy flow. We get pin slack and
+critical paths from timing report offered by a static timing
+analysis engine and count the number of critical paths passing
+Algorithm 2Layer Assignment
+Require:delay/capacitance/congestion weightwd,wcapand
+wcong, batchesBS, node son/parent node/pin list
+sons, par, pin, node positionx, y, resistance (R) and
+capacitance (C) of unit length on each layerr, c, R of via
+on each layervr, estimated upstream R of each nodeur,
+downstream load C of candidate solutiondlc, the lowest
+layer with pin of a nodenl, the highest layer with pin
+of a nodenh, layout sizeX, Y, L, demand mapDand
+capacity mapC
+Ensure:3D routing solutionGRS-3D
+1:forbatchinBSdo
+2:forlevel= 0tomax level ofbatchdo
+3:CallgetSubtreeCandidate
+4:end for
+5:forlevel= max level ofbatchto0do
+6:CalltraceBackSolution
+7:end for
+8:end for
+
+--- PAGE 5 ---
+5
+Directed Tree
+Construction
+LevelizationEdge
+Weighting
+Resistance
+EstimationGet Subtr ee
+Candidate
+Trace Back
+SolutionFor batches
+Fig. 9: Layer assignment flow.
+through each net in Line 1 and Line 2. Then the netlistNis
+divided into three subsets,N c, Ns, Nnaccording to the timing
+information in Line 3. For timing-critical nets inN c, Nn, we
+partition them with the strategy described above to prioritize
+more critical nets in Line 4 and Line 5. In Line 6-8, we
+implement classical batching method used in [8], [26] to
+generate batches.
+B. Layer Assignment Directed Tree
+To facilitate the extraction of parasitic parameters and the
+implementation of a fine-grained parallel layer assignment
+algorithm, we designed a directed tree structure. In our layer
+assignment algorithm, we assume that a piece of 2D routing
+segment with no bend points should be assigned to a single
+layer without layer shifting, which is only performed at bends
+and Steiner points. To satisfy these constraints, we introduce
+additional nodes to ensure all inter-node connections have no
+bend points, so layer shifting operations are confined to nodes
+in the directed tree. As illustrated in Figure 6a and Figure 6b,
+node 6 is added to bridge node 4 and node 7, ensuring no
+routing paths with bend points exist in the directed tree.
+Based on the tree discussed above, we extract parasitic
+parameters for static timing analysis. The directed tree acts
+as a subgraph in the STA graph, with nodes connected to
+relevant pin nodes in the STA graph via zero-resistance edges.
+For horizontal wire connections, we calculate resistance and
+capacitance using the average per-unit-length resistance and
+capacitance of all horizontal wires. For vertical wire connec-
+tions, we follow the same approach. We then compute the
+resistance of all edges and capacitance of all nodes in the
+STA graph using the widely adoptedπ-model.
+C. Directed Tree Edge Weighting
+Due to the fact that each net has distinct criticality, our
+algorithm allocates varying optimization efforts to reduce the
+delay and capacitance of different nets. In prior studies such
+as [21], net weighting has emerged as a prevalent approach
+to tackle this challenge.
+However, this approach overlooks the fact that each sink
+of a net has distinct criticality. As demonstrated in Figure 7a,
+sink 1 has estimated slack of -1 ps and sink 2 has estimated
+slack of -100 ps. Since sink 2 exhibits a significantly worse
+negative slack than sink 1, optimizing the delay from the net
+source to sink 2 warrants greater effort. Figure 7b illustrates
+that the pin weight follows a logistic function ofslack
+WNS:
+wpin=1
+1 +k slack
+WNS−b,(4)and we selectk= 10, b= 0.3in our implementation.
+The logistic function value remains nearly 1 asslack
+WNS
+approaches 1, enabling our algorithm to effectively optimize
+paths with poor slack. For an edge in the directed tree, its
+weight is defined as the maximum weight of all sinks in its
+downstream subtree:
+we:u→v = max
+pin∈subtree(u)wpin (5)
+D. Layer Assignment with Look Ahead Strategy
+To concurrently optimize slack, power consumption, and
+congestion, we integrate three cost functions: net delay cost,
+net capacitance cost, and net congestion cost. Net capacitance
+is prioritized here, as it directly influences both power con-
+sumption and cell delay. In the Nangate 45nm library, cell
+delay dominates path delay: a cell may exhibit equivalent
+drive resistances exceeding 1kΩ, whereas the resistance of a
+GCell edge remains below 0.01kΩ. In a typical congestion-
+and via count-driven sequential layer assignment framework,
+we employ tree dynamic programming (DP) to optimize the
+objective for each net. The tree DP method proceeds bottom-
+up to compute the optimal solution for each candidate subtree,
+then top-down to backtrack the optimal solution for the entire
+tree. For each node, DP retains the optimal solution for each
+possible layer through which the path from the node to its
+parent traverses. However, this method is ineffective for net
+delay optimization due to the after-effect.
+Figure 8 shows the RC tree extracted from net 2 in Fig-
+ure 6b using theπ-model, where node 3 is the root of the
+tree and node 5, 6, 7 are the leaves. In the Elmore delay
+model, the delay from node 3 to node 4d 34is computed as
+R34×(C 4+C5+C6+C7). The subtree choices for nodes
+5, 6, and 7 introduce after-effects ond 34, which is absent in
+congestion or wirelength cost calculations.
+Due to the significant resistance of vias, routing a simple
+2-pin net on lower layers reduces net delay but increases net
+capacitance. As a result, small subtrees tend to favor lower
+layers for reduced delay, which can degrade the delay of
+Algorithm 3Get Subtree Candidate
+Input:levelto get candidate
+Output:candidate solution costf, candidate solution look
+ahead costf′, candiate solution layer selectionentry
+Kernel 1:
+1:idx←threadIdx.x + blockDim.x×blockIdx.x
+2:n, b, l←GetTaskId(level, idx)
+3:fort= btoL−1do
+4:f n,b,t,l←GetCost(sons n, b, t, l)
+5:f′
+n,b,t,l, entry n,b,t,l←
+GetLookAheadCost(sons n, b, t, l)
+6:end for
+Kernel 2:
+7:idx←threadIdx.x + blockDim.x×blockIdx.x
+8:n, l←GetTaskId(level, idx)
+9:b′, t′←arg min l∈[b,t] f′
+n,b,t,l
+10:f n,l, f′
+n,l, entry n,l←fn,b′,t′,l, f′
+n,b′,t′,l, entry n,b′,t′,l
+
+--- PAGE 6 ---
+6
+Algorithm 4Trace Back Solution
+Input:cost listf, choice listchoice,levelto trace back
+Output:3D routing solutionGRS-3D
+1:idx←threadIdx.x + blockDim.x×blockIdx.x
+2:n←GetLevelNode(level, idx)
+3:ifnis root nodethen
+4:best n←arg min l∈{0,1,···,L−1} fn,l
+5:end if
+6:b, t←choice n,best
+7:Add via(x n, yn, b)-(x n, yn, t)toGRS-3D
+8:forsoninsons ndo
+9:best son←entry n,best n,son
+10:Add wire
+(xn, yn, best son)-(xson, yson, best son)toGRS-3D
+11:end for
+TABLE I
+DETAILS OFMODIFIEDNANGATE45NM LIBRARYUSED IN
+THECONTEST.
+Layer R (kΩ/µm) C (fF/µm) R of Upper Via (kΩ)
+metal1 5.4286×10−37.41819×10−25×10−3
+metal2 3.5714×10−36.74606×10−25×10−3
+metal3 3.5714×10−38.88758×10−25×10−3
+metal4 1.5000×10−31.07121×10−13×10−3
+metal5 1.5000×10−31.08964×10−13×10−3
+metal6 1.5000×10−31.02044×10−13×10−3
+metal7 1.8750×10−41.10436×10−11×10−3
+metal8 1.8750×10−49.69714×10−21×10−3
+metal9 3.7500×10−53.6864×10−20.5×10−3
+metal10 3.7500×10−52.8042×10−2-
+upstream connections. To address this, we propose a look-
+ahead strategy. Letf udenote the cost of the subtree rooted at
+nodeucomprising delay, capacitance, and congestion costs. In
+our layer assignment directed tree, we estimate the upstream
+resistance of each node and usef′
+u=fu+wd×rest
+u×cuto
+select optimal candidate instead off u, wherewdis the weight
+of delay cost,rest
+uis the estimated upstream resistance of node
+uandc uis the downstream capacitance of nodeu.
+This approach anticipates after-effects by evaluating how
+downstream capacitance contributes to the entire tree’s delay
+cost.
+For example in Figure 6b and 8, we first estimate resis-
+tancesRest
+34, Rest
+45, Rest
+46andRest
+67using node distances and
+the average unit-length metal resistancer avg. We then use
+f′
+6=wcong×cong 67+wcap×c67+wd×(d 67+rest
+6×c6)
+to evaluate all the candidates solution for subtree 6.
+Figure 9 illustrates our layer assignment flow. After the
+preparation steps, we obtain the directed tree structure, level
+information, weighting of each edge, and resistance values for
+the look-ahead strategy. The algorithm then proceeds to the
+most computation-intensive part in Algorithm 2.
+Algorithm 3 details our GPU kernel implementation. We
+design two kernels to calculate the node cost, node look-ahead
+cost and layers used by children nodes considering a node
+connects to its parent node via different layers. The first kernel
+is used to enumerate all possible via connection pairs(b, t)
+connect layerbto layert) used at nodenand its son nodes
+when the nodenconnects its parent node via layerl(Line 3-6). The optimal legal candidate with minimal look-ahead cost
+is chosen for each son. The reason why we introduce layerl
+is that layerldetermines the via delay to its children nodes.
+After the enumeration, we use the second kernel to calculate
+the best solution based on data calculated in the first kernel.
+Algorithm 4 obtains the 3D routing solution from the candi-
+date subtrees computed in Algorithm 3. The root node solution
+with minimal total cost is selected, and the corresponding
+subtree solutions for its sons are backtracked. Though con-
+ceptually recursive, the implementation uses a GPU-friendly
+BFS process.
+IV. EXPERIMENTALRESULTS
+We implemented our GPU-accelerated layer assignment
+algorithm usingC++andCUDAon top ofHeLEM-GR[26] and
+HeteroSTA[30]–[33], and evaluated the results on bench-
+marks from the ISPD25 contest [27] released by NVIDIA.
+The ISPD25 contest released 12 industrial designs synthesized
+with the modified Nangate 45nm open library technology node
+and specified an official evaluation flow to assess routing
+solution performance, as detailed in Section II. The details of
+12 designs and the Nangate 45nm library are shown in Table II
+and I, respectively. Note that the modified Nangate 45nm
+library holds smaller resistance and capacitance on high layers.
+All experiments were conducted on a Linux server equipped
+with a 32-core Intel Xeon Platinum 8358 CPU@2.60GHz and
+an NVIDIA A800 GPU.
+To match the contest evaluation setup, we used the official
+evaluator for overflow assessment andOpenROADfor eval-
+uating TNS, WNS, and power consumption utilizing 8 CPU
+threads.
+A. Main Comparison with Top-3 Winners in the Contest
+We obtained the top-3 contest winners’ results and repro-
+duced their experiments on our hardware for comparison.
+Table III presents a comparison of quality score, runtime
+and via count against the ISPD 2025 contest’s top-3 winners.
+Our framework achieved the highest quality score in 9 out
+of 12 benchmark cases, with comparable performance in the
+remaining 3 cases. While our static timing analysis engine
+incurs a 25% runtime overhead due to parsing netlist (.v)
+and Synopsys design constraints (.sdc) files, the optimiza-
+tion method remains efficient and effective, demonstrating
+competitive performance relative to the top-3 winners. Our
+GPU-accelerated layer assignment method shows over 2.18×
+speedup on average, and over 2.6×speedup on large cases
+over the multi-threaded version on CPU. As Table III shows
+that high layers like metal9 and metal10 have significant
+lower resistance and capacitance, more via usage implies more
+radical optimization towards timing. The 2nd winner tries to
+use the fewest resources on high layers and the 3rd winner
+tries to use the most resources, while our framework follows
+a more balanced way.
+Table IV presents the WNS, TNS, power consumption,
+and congestion results of four routers across 12 benchmark
+cases. The 2nd-place winner produces solutions with favorable
+performance and low congestion, while the 3rd-place winner
+
+--- PAGE 7 ---
+7
+TABLE III
+COMPARISON OF QUALITY SCORE,RUNTIME AND VIA COUNT WITH TOP-3WINNERS IN THEISPD 2025CONTEST.
+Quality Score Runtime(s) GAP Runtime(s) Via Count
+1st Imp. 2nd Imp. 3rd Imp. Ours 1st 2nd 3rd Ours GPU CPU 1st 2nd 3rd Ours
+case1 0.896 -2.055 0.639 -1.797 0.094 -1.253-1.158 6 615 8 2 2 8695527979091452629 1040032
+case2 0.562 -0.640 0.722 -0.800 0.094 -0.172-0.078 282130 27 6 11 510073045751716483299 5422990
+case3 -1.995 -0.137 -2.077 -0.055 -1.824 -0.308-2.132 8617 9 4 3 139338912703192147099 1384821
+case4 -0.405+0.072 0.401 -0.734 1.370 -1.703 -0.333 78 16 6 2 3 118194310144141376740 1062075
+case5 -2.029 -1.671 -1.295 -2.406 -3.599 -0.101-3.700 115134 192 113 24 46 238421582138168632437038 26670038
+case6 0.510 -0.135 0.399 -0.024 0.714 -0.3390.375 388476 687 421 58 139 895751177513922382079269 91771657
+case7 1.792 -0.267 1.659 -0.133 1.531 -0.0051.525 7 7167 3 3 830056 893782765229810382
+case8 0.849 -0.4090.415+0.026 0.689 -0.248 0.441 301638 31 8 10 5404700 476154047041045182861
+case9 1.431 -0.077 1.661 -0.307 1.392 -0.0381.354 8618 8 3 3 1319759 117295211363001209985
+case10 0.344 -0.122 2.074 -1.853 1.803 -1.5820.221 78 16 6 2 3 10603829673501079131 992786
+case11 1.332 -0.0001.232+0.099 3.116 -1.784 1.331 11496173 106 25 43 232925772096989133044068 26158463
+case12 2.327 -0.500 2.370 -0.544 2.677 -0.8511.826 391385655 431 60 156 8960927879136523116361040 91495810
+Avg. 0.468 0.495 0.683 0.711 0.671 0.699-0.027 9297 156 98 16 35 202899701767339723588829 21100158
+TABLE IV
+COMPARISON OFWNS, TNS,POWER AND CONGESTION WITH TOP-3WINNERS IN THEISPD 2025CONTEST.
+WNS TNS Power Congestion
+1st 2nd 3rd Ours 1st 2nd 3rd Ours 1st 2nd 3rd Ours 1st 2nd 3rd Ours
+case1 -0.432 -0.398 -0.381 -0.365 -1325.8 -1340.2 -1138.4 -997.9 0.646092 0.646078 0.646080 0.646076 5846461 5902619 8003814 6662339
+case2 -0.420 -0.424 -0.407 0.388 -10366.2 -10774.9 -9344.3 -9602.9 3.05441 3.05301 3.05345 3.05349 21332547 20468992 25412296 22947622
+case3 -56.919 -55.841 -55.914 -56.253 -521344.6 -514660.3 -514674.3 -515014.3 2.94054 2.94011 2.93806 2.93766 13315606 13686714 15687876 13562374
+case4 -0.379 -0.489 -0.520 -0.387 -1610.0 -2225.5 -2524.3 -1711.6 0.14310 0.14515 0.14522 0.14383 3019425 2478318 3469019 2689765
+case5 -0.305 -0.347 -0.275 -0.327 -20473.8 -21709.1 -19338.7 -17619.7 7.69208 7.73386 7.55296 7.59214 55005746 49071540 97506553 67934233
+case6 -0.266 -0.315 -0.276 -0.247 -59712.5 -62460.0 -59533.5 -52800.0 23.4497 23.5781 23.2200 23.1486 236920427 192012708 289712328 24407995
+case7 -1.756 -0.737 -0.633 -0.645 -650.1 -149.5 -162.4 -111.5 0.15614 0.15613 0.15611 0.15614 4349151 4651055 4386728 4371048
+case8 -3.984 0.000 -2.747 0.000 -2859.8 0.000 -2936.0 0.000 0.30473 0.30477 0.30478 0.30481 22567636 21307154 20564539 22506663
+case9 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.13625 0.13626 0.13628 0.13629 14061155 16352692 13637302 13242873
+case10 -0.342 -0.472 -0.440 0.353 -1356.1 -1920.7 -1806.8 -1312.2 0.14303 0.14485 0.14520 0.14390 2232008 2122543 2168599 2087873
+case11 -0.433 -0.460 -0.373 -0.404 -32016.1 -34846.1 -26801.4 -27116.0 8.36880 8.35859 7.94192 8.19256 52783071 49722314 132027917 68117588
+case12 -0.223 -0.294 -0.200 -0.199 -42564.1 -50372.4 -39516.2 -38106.6 24.2439 24.3801 23.9679 24.0595 242737068 214110807 335020596 232170935
+Avg. -5.455 -4.981 -5.181-4.964 -57856.6 -58371.6 -56481.4-55366.1 5.93989 5.964755.850665.87625 561808584932395578966464 58391776
+Ratio 1.099 1.003 1.0441.000 1.045 1.054 1.0201.000 1.011 1.0150.9961.000 0.9620.8451.352 1.000
+demonstrates better performance at the expense of higher
+congestion. The 1st-place winner achieves a more balanced
+trade-off among metrics [27]. Our method delivers superior
+performance with acceptable congestion increase, which can
+be attributed to the critical net analysis-based net ordering
+and batching strategy. As shown in Table IV, compared to
+the 1st-place winner, our router achieves 9.9% better WNS,
+4.5% better TNS, 1.1% lower power consumption, and 3.8%
+higher congestion. Versus the 2nd-place winner, we achieve
+0.3% better WNS, 5.4% better TNS, 1.5% lower power
+consumption, and 15.5% higher congestion. In contrast, the
+3rd-place winner shows only 0.4% lower power consumption
+but suffers 4.4% worse WNS, 2.0% worse TNS, and 35.2%
+higher congestion compared to our approach.B. Comparison with Top-3 Winners and Congestion-driven
+Router Using Our Method
+To better illustrate the effectiveness of our proposed method,
+we compress the 3D routing solution given by the top-3
+winners into 2D net topology and apply our method to them.
+Table V shows the comparison of overall quality score, WNS,
+TNS, power and congestion with their original flow. The
+runtime comparison is omitted here since we only have the
+binaries and cannot extract their layer assignment runtime. As
+the contest targets at optimizing the overall quality scores,
+using GAP-LA on top of the 2D net topology from the top-
+3 winners can lead to 0.501, 0.933, and 0.817 better quality
+scores, respectively. In more detail, our method gains 11.8%,
+18.3%, 8.5% better WNS, 3.6%, 5.1%, 2.0% better TNS than
+their original flow, respectively. Although we sacrifice 4.6%
+TABLE II
+BENCHMARK DETAILS.
+Case†Name w1/w2/w3/w4 r1/r2/r3 Nend Nnet GCell Graph Dimensions
+1 ariane v 10 / 100 / 300 / 3e-6 -0.485 / -1398.39 / 0.646 20218 123900 10×761×761
+2 bsg v -10 / -100 / 25 / 4e-8 -0.44 / -10802.7 / 3.05 214821 736883 10×1384×1384
+3 nvdla v -0.05 / -0.5 / 25 / 1.5e-7 -94.78 / -669471 / 2.96 45925 199481 10×1120×1120
+4 tilev -1 / -10 / 300 / 7e-7 -0.695 / -3590.83 / 0.1455 13350 136120 10×428×428
+5 group v -1 / -10 / 20 / 3e-8 -0.815 / -41740.2 / 7.82 347869 3274611 10×1611×1610
+6 cluster v -1 / -10 / 0.3 / 5e-9 -0.68 / -79748 / 23.7 1082397 12047279 10×3175×3175
+7 ariane b -0.2 / -2 / 100 / 4e-7 -1.628 / -523.038 / 0.156 20218 105924 10×646×646
+8 bsg b -0.1 / -1 / 50 / 2e-8 0 / 0 / 0.305 214915 768239 10×1384×1384
+9 nvdla b -0.01 / -0.1 / 100 / 1e-7 0 / 0 / 0.136 45925 157744 10×1120×1120
+10 tileb -3 / -30 / 100 / 1e-6 -0.483 / -1920.724 / 0.145 13350 135814 10×386×386
+11 group b -0.5 / -5 / 3 / 4e-8 -0.68 / -40487.883 / 8.547 347869 3218496 10×1611×1610
+12 cluster b -0.4 / -4 / 2 / 1e-8 -0.29 / -53249 / 24.261 1082397 12168735 10×3719×3719
+†*v and * b denote the visible and blind cases in the contest, respectively.
+
+--- PAGE 8 ---
+8
+TABLE V
+COMPARISON OFOVERALLQUALITYSCORES, WNS, TNS,AND POWER BY REPLACING THE LAYER ASSIGNMENT
+ALGORITHMS OF TOP-3WINNERS AND[26]WITH OURGAP-LA .
+Quality Score
+1st + GAP-LA†2nd + GAP-LA†3rd + GAP-LA†[26] + GAP-LA†
+case1 -1.161 (+2.058) -1.223 (+1.863) -1.182 (+1.276) -1.189 (+3.829)
+case2 -0.054 (+0.616) -0.127 (+0.849) -0.196 (+0.290) 0.013 (+1.016)
+case3 -1.996 (+0.001) -1.965 (-0.112) -2.023 (+0.199) -2.032 (+9.747)
+case4 -0.369 (-0.036) -0.453 (+0.854) -0.435 (+1.805) -0.319 (+1.805)
+case5 -3.808 (+1.779) -6.167 (+4.872) -4.456 (+0.857) -6.015 (+6.555)
+case6 0.384 (+0.126) 0.366 (+0.033) 0.329 (+0.385) 0.397 (+0.711)
+case7 1.532 (+0.260) 1.535 (+0.124) 1.524 (+0.007) 1.551 (+0.193)
+case8 0.426 (+0.423) 0.446 (-0.031) 0.425 (+0.263) 0.491 (+0.741)
+case9 1.347 (+0.084) 1.588 (+0.073) 1.410 (-0.018) 1.379 (+9341.530)
+case10 0.193 (+0.151) 0.097 (+1.978) 0.046 (+1.758) 0.131 (+3.360)
+case11 1.337 (-0.005) 1.178 (+0.054) 1.182 (+1.933) 1.254 (+1.310)
+case12 1.772 (+0.555) 1.734 (+0.636) 1.630 (+1.047) 1.720 (+1.583)
+Avg. Imp. +0.501 +0.933 +0.817 +781.032
+WNS TNS
+1st + GAP-LA 2nd + GAP-LA 3rd + GAP-LA [26] + GAP-LA 1st + GAP-LA 2nd + GAP-LA 3rd + GAP-LA [26] + GAP-LA
+case1 -0.366 (+15.4%) -0.366 (+8.2%) -0.367 (+3.6%) -0.364 (+31.8%) -995.9 (+24.9%) -986.8 (+26.4%) -987.7 (+13.2%) -992.5 (+32.7%)
+case2 -0.391 (+7.06%) -0.387 (+8.7%) -0.384 (+5.6%) -0.389 (+11.2%) -9594.3 (+7.4%) -9541.2 (+11.4%) -9478.6 (-1.4%) -9635.2 (+11.8%)
+case3 -57.589 (-1.2%) -56.475 (-1.1%) -57.642 (-3.1%) -56.905 (+63.9%) -520231.3 (+0.2%) -518380.2 (-0.7%) -519322.0 (-0.9%) -517720.5 (+40.2%)
+case4 -0.383 (-1.3%) -0.384 (+21.5%) -0.387 (+25.5%) -0.390 (+45.1%) -1678.2 (-4.2%) -1673.6 (+24.8%) -1669.5(+33.9%) -1735.9 (+52.8%)
+case5 -0.276 (+9.7%) -0.258 (+25.6%) -0.253 (+8.2%) -0.314 (+65.1%) -17315.2 (+15.4%) -17153.2 (+21.0%) -16941.9 (+12.4%) -17674.9 (+64.5%)
+case6 -0.249 (+6.4%) -0.246 (+21.8%) -0.251 (+9.0%) -0.248 (+68.3%) -52866.6 (+11.5%) -52649.0 (+15.7%) -52342.4 (+12.1%) -52505.1 (+37.5%)
+case7 -0.643 (+63.4%) -0.610 (+17.2%) -0.614 (+3.0%) -0.668 (+59.6%) -111.0 (+82.9%) -101.3 (+32.2%) -102.0 (+37.2%) -117.4 (+78.2%)
+case8 0 (+100.0%) 0 (-) 0 (+100.0%) 0 (+100%) 0 (+100.0%) 0 (-) 0 (+100.0%) 0 (+100.0%)
+case9 0 (-) 0 (-) 0 (-) 0 (+100%) 0 (-) 0 (-) 0 (-) 0 (+100.0%)
+case10 -0.348 (-1.6%) -0.329 (+30.3%) -0.333 (+24.4%) -0.329 (+45.0%) -1315.0 (+3.0%) -1303.2 (+32.1%) -1289.2 (+28.6%) -1299.0 (+48.9%)
+case11 -0.403 (+7.0%) -0.352 (+23.4%) -0.351 (+5.8%) -0.366 (+73.7%) -27048.8 (+15.5%) -25870.8 (+25.8%) -25364.8 (+5.4%) -26550.1 (+54.2%)
+case12 -0.193 (+13.1%) -0.209 (+23.4%) -0.194 (+5.8%) -0.212 (+87.5%) -37883.3 (+11.0%) -37334.2 (+25.9%) -36737.6 (+7.0%) -37835.3 (+72.5%)
+Avg. Imp. +11.8% +18.3% +8.5% +71.3% +3.6% +5.1% +2.0% +49.4%
+Power Congestion
+1st + GAP-LA 2nd + GAP-LA 3rd + GAP-LA [26] + GAP-LA 1st + GAP-LA 2nd + GAP-LA 3rd + GAP-LA [26] + GAP-LA
+case1 0.646078 (+0.0%) 0.646074 (+0.0%) 0.646078 (-0.0%) 0.646082 (+0.0%) 6655094 (-13.8%) 6615019 (-12.1%) 6684393 (+16.5%) 6668336 (-14.7%)
+case2 3.05347 (+0.0%) 3.05335 (-0.0%) 3.05335 (+0.0%) 3.05345 (-0.0%) 22926581 (-7.5%) 22565487 (-10.2%) 22404691 (+11.8%) 24564053 (-7.9%)
+case3 2.93845 (+0.1%) 2.93804 (+0.1%) 2.93750 (+0.0%) 2.93792 (+1.4%) 13512436 (-1.5%) 14294566 (-4.4%) 13539305 (+13.7%) 13774919 (-6.2%)
+case4 0.143804 (-0.5%) 0.143590 (+1.1%) 0.143594 (+1.1%) 0.143795 (+1.2%) 2691325 (+10.9%) 2667440 (-7.6%) 2691663 (+22.4%) 2695234 (-36.7%)
+case5 7.58974 (+1.3%) 7.57485 (+2.1%) 7.55822 (-0.1%) 7.57887 (+3.2%) 67951941 (-23.5%) 68592745 (-39.8%) 68488719 (+29.8%) 68206894 (-54.6%)
+case6 23.1439 (+1.3%) 23.1022 (+2.0%) 23.0783 (-0.1%) 23.0946 (+2.6%) 246164776 (-3.9%) 245829220 (-28.0%) 239426580 (+17.4%) 252417493 (-30.7%)
+case7 0.156168 (-0.0%) 0.156157 (-0.0%) 0.156148 (-0.0%) 0.156158 (-0.0%) 4382560 (-0.8%) 4410642 (+5.2%) 4383521 (+0.1%) 4417159 (-2.5%)
+case8 0.304879 (-0.1%) 0.304863 (-0.0%) 0.304885 (-0.0%) 0.304852 (-0.0%) 21601536 (+4.3%) 22622941 (-6.2%) 21556732 (-4.8%) 24942228 (+5.5%)
+case9 0.136300 (-0.0%) 0.136306 (-0.0%) 0.136301 (-0.0%) 0.136310 (+0.2%) 13167451 (+6.4%) 15576558 (+4.7%) 13799305 (-1.2%) 13475394 (-3.1%)
+case10 0.143850 (-0.6%) 0.143695 (+0.8%) 0.143565 (+1.1%) 0.143783 (+1.2%) 2074929 (+7.0%) 2077647 (+2.1%) 2059059 (+5.1%) 2113216 (-24.6%)
+case11 8.19537 (+0.9%) 8.14163 (+1.7%) 8.15759 (+0.1%) 8.17356 (+5.3%) 68079290 (-29.0%) 69214810 (-39.2%) 68307458 (+48.3%) 68304067 (-60.2%)
+case12 24.0157 (+1.1%) 23.9685 (+1.8%) 23.9422 (-0.1%) 23.9641 (+2.2%) 235753772 (+2.9%) 241013713 (-12.6%) 236685305 (+29.4%) 240225253 (-22.3%)
+Avg. Imp. +1.1% +1.8% -0.1% +2.6% -4.6% -20.9% +26.1% -27.7%
+†The numbers in the brackets denote the improvement w.r.t the original results of 1st, 2nd, 3rd winners and [26], respectively, by replacing their layer assignment with GAP-LA.
+Positive numbers indicate improvement in metrics and negative numbers indicate a degradation.
+and 20.9% congestion compared with the original flow of 1st
+and 2nd winner, we improve the performance a lot, given
+the affect that the quality scores from the contest emphasize
+more on timing metrics. Compared with the 3rd winner, our
+method can achieve better performance with less congestion.
+As for the congestion-driven layer assignment method [26],
+our method achieves 71.3% better WNS, 49.4% better TNS
+and 2.6% less power with 27.7% more congestion on average,
+which emphasizes the importance of leveraging performance-
+aware strategy on our benchmarks.
+C. Comparison with timing-aware method [17]
+There are several works focusing on timing-aware layer
+assignment [15]–[17], among which [17] is the most recent
+one. To detail our advantages, we compare WNS, TNS, power
+and congestion with [17] on three representative cases in
+Table VI. We sincerely appreciate the help from the authors
+of [17] to run the evaluation and obtain the permission toshow these results. However, the comparison is definitely
+unfair due to design imcompatibility and different optimization
+objectives. The objective of [17] is to minimize the timing cost
+under the congestion constraint instead of optimizing the slack
+with acceptable overflow in our problem setting. Therefore,
+the comparison is just for reference and does not downplay
+the effectiveness of [17].
+D. Ablation Studies
+To evaluate the effectiveness of our proposed strategies, we
+compare the WNS and TNS result of our solution on each
+design with those that do not use these strategies.
+Table VII shows that our framework achieves better WNS
+results in 11 of the 12 ISPD2025 benchmark cases and better
+TNS results in all 12 cases. The net ordering and batching
+strategy enables more precise optimization of critical nets,
+significantly outperforming the naive strategy that ignores
+timing analysis information. This advantage is particularly
+
+--- PAGE 9 ---
+9
+TABLE VI
+COMPARISON OFWNS, TNS, POWER ANDCONGESTION WITH TIMING-AWARE
+LAYER ASSIGNMENT METHOD[17].
+WNS TNS Power Congestion
+[17] Ours [17] Ours [17] Ours [17] Ours
+case1 -2.613 -0.365 -7789.6 -997.9 0.646533 0.646076 1144690923663 6662339
+case4 -0.915 -0.387 -4672.2 -1711.6 0.149762 0.14383 59494669 67934233
+case7 -4.421 -0.645 -5066.9 -111.5 0.156124 0.15614 7099591 4371048
+We sincerely appreciate the help from the authors of [17] to run the evaluation and obtain the permission
+to show these results. The comparison is just for reference and does not downplay the effectiveness of [17]
+due to design incompatibility and different optimization objectives.
+TABLE VII
+ABLATION STUDY ON OUR CRITICAL NET ANALYSIS-BASED NET ORDERING AND BATCHING STRATEGY AND LOOK AHEAD
+STRATEGY.
+case1 case2 case3 case4 case5 case6 case7 case8 case9 case10 case11 case12 Avg.
+WNSOurs -0.365 -0.388 -56.25 -0.387 -0.327 -0.247 -0.645 0.000 0.000 -0.353 -0.404-0.199 -4.961
+w/o ordering -0.385 -0.404 -60.415 -0.488 -0.293 -0.272 -1.4580.000-10.501 -0.413 -0.430 -0.214 -6.273
+w/o ahead -0.368 -0.398 -56.316 -0.426 -0.330 -0.251 -0.7910.000 0.000-0.361 -0.405-0.198 -4.987
+TNSOurs -997.9 9602.9 -515014.3 -1711.6 -17619.7 -52800.0 -111.5 0.000 0.000 -1312.2 -27116.0 -38106.6 -55366.1
+w/o ordering -1065.1 -9768.3 -549035.6 -2167.1 -18133.0 -56966.8 -387.30.000-10903.8 -1626.9 -28959.3 -39449.7 -59874.4
+w/o ahead -1061.4 -10036.4 -515775.7 -1839.4 -18161.2 -53875.2 -194.10.000 0.000-1382.5 -27565.8 -38441.1 -55694.4
+TABLE VIII
+NUMBER OF CRITICAL PATHS AND CRITICAL NETS ON
+SEVERAL SELECTED CASES.
+Case # Crit. Paths # Crit. Nets Nnet Crit. Ratio
+1 1585 360 123900 0.291%
+2 1098 458 736883 0.062%
+3 4102 810 136120 0.595%
+7 312 91 105924 0.086%
+8 630 9 768239 0.001%
+9 4034 816 135814 0.601%
+evident in cases sensitive to critical net delay and capacitance,
+such as case 9. The look-ahead strategy also proves crucial in
+certain cases, including case 4.
+Table VIII presents the number of critical paths and nets
+for several selected cases. The results show that only a small
+fraction of nets (less than 1% of all nets) in the netlist
+play a significant role in timing closure. In case 8, focusing
+optimization efforts on the 9 critical nets with high timing cost
+weights is sufficient to achieve zero slack, demonstrating the
+effectiveness of our critical net selection strategy.
+Figure 10 illustrates the variations in overflow, WNS, and
+TNS as the delay and capacitance weights increase. Our frame-
+6.0 6.5 7.0
+Overﬂow ×106−0.380−0.375−0.370−0.365WNS (ns)
+(a)
+6.0 6.5 7.0
+Overﬂow ×106−1200−1100−1000TNS (ns)
+ (b)
+Fig. 10: Overflow, (a) WNS and (b) TNS in case 1 under
+different delay and capacitance weights.work generates solutions with improved timing performance
+but higher congestion, indicating that the method can adapt
+to different optimization priorities to meet diverse design
+requirements.
+V.CONCLUSION
+In this paper, we present a GPU-accelerated performance-
+driven layer assignment framework that generates high-quality
+routing solutions from 2D routing results. The framework
+integrates a static timing analysis engine to schedule optimal
+net ordering and task batching for effective performance
+optimization. To address the delay cost optimization of large-
+scale designs with up to 10 million nets, we design GPU
+kernels for layer assignment using a look-ahead strategy.
+Compared with the top-3 winners of the contest, our router
+achieves 0.3%–9.9% better WNS and 2.0%–5.4% better TNS
+on average with acceptable runtime overhead. We apply our
+layer assignment framework to the 2D net topology of the top-
+3 winners and congestion-driven router [26]. Compared with
+the original flow of top-3 winners, our method gains 0.501-
+0.933 better quality score, 8.5%-18.3% better WNS, 2.0%-
+5.1% better TNS on average, respectively.
+VI. ACKNOWLEDGMENTS
+Sincere thanks are given to Prof. Genggeng Liu and his
+student Zepeng Li for their help to run the evaluation of [17]
+and permission to show these results.
+REFERENCES
+[1] T.-H. Lee and T.-C. Wang, “Congestion-constrained layer assignment for
+via minimization in global routing,”IEEE Transactions on Computer-
+Aided Design of Integrated Circuits and Systems, vol. 27, no. 9, pp.
+1643–1656, 2008.
+[2] T.-H. Lee and T. C. Wang, “Robust layer assignment for via
+optimization in multi-layer global routing,” inProceedings of the 2009
+International Symposium on Physical Design, ser. ISPD ’09. New
+York, NY , USA: Association for Computing Machinery, 2009, pp.
+159–166. [Online]. Available: https://doi.org/10.1145/1514932.1514968
+
+--- PAGE 10 ---
+10
+[3] C.-H. Hsu, H.-Y . Chen, and Y .-W. Chang, “Multi-layer global routing
+considering via and wire capacities,” in2008 IEEE/ACM International
+Conference on Computer-Aided Design, 2008, pp. 350–355.
+[4] Y . Xu, Y . Zhang, and C. Chu, “Fastroute 4.0: Global router with efficient
+via minimization,” in2009 Asia and South Pacific Design Automation
+Conference, 2009, pp. 576–581.
+[5] W.-H. Liu and Y .-L. Li, “Negotiation-based layer assignment for via
+count and via overflow minimization,” in16th Asia and South Pacific
+Design Automation Conference (ASP-DAC 2011), 2011, pp. 539–544.
+[6] K.-R. Dai, W.-H. Liu, and Y .-L. Li, “Nctu-gr: Efficient simulated
+evolution-based rerouting and congestion-relaxed layer assignment on
+3-d global routing,”IEEE Transactions on Very Large Scale Integration
+(VLSI) Systems, vol. 20, no. 3, pp. 459–472, 2012.
+[7] Y .-J. Jiang and S.-Y . Fang, “Coala: Concurrently assigning wire seg-
+ments to layers for 2-d global routing,”IEEE Transactions on Computer-
+Aided Design of Integrated Circuits and Systems, vol. 42, no. 2, pp.
+569–582, 2023.
+[8] J. Liu, C.-W. Pui, F. Wang, and E. F. Y . Young, “Cugr: Detailed-
+routability-driven 3d global routing with probabilistic resource model,”
+in2020 57th ACM/IEEE Design Automation Conference (DAC), 2020,
+pp. 1–6.
+[9] S. Lin and M. D. F. Wong, “Superfast full-scale cpu-accelerated
+global routing,” inProceedings of the 41st IEEE/ACM International
+Conference on Computer-Aided Design, ser. ICCAD ’22. New York,
+NY , USA: Association for Computing Machinery, 2022. [Online].
+Available: https://doi.org/10.1145/3508352.3549474
+[10] S. Lin, J. Liu, E. F. Y . Young, and M. D. F. Wong, “Gamer: Gpu-
+accelerated maze routing,”IEEE Transactions on Computer-Aided De-
+sign of Integrated Circuits and Systems, vol. 42, no. 2, pp. 583–593,
+2023.
+[11] J. Liu and E. F. Young, “Edge: Efficient dag-based global routing
+engine,” in2023 60th ACM/IEEE Design Automation Conference (DAC),
+2023, pp. 1–6.
+[12] B. Yu, D. Liu, S. Chowdhury, and D. Z. Pan, “Tila: Timing-driven incre-
+mental layer assignment,” in2015 IEEE/ACM International Conference
+on Computer-Aided Design (ICCAD), 2015, pp. 110–117.
+[13] D. Liu, B. Yu, S. Chowdhury, and D. Z. Pan, “Incremental layer
+assignment for critical path timing,” in2016 53nd ACM/EDAC/IEEE
+Design Automation Conference (DAC), 2016, pp. 1–6.
+[14] S.-Y . Han, W.-H. Liu, R. Ewetz, C.-K. Koh, K.-Y . Chao, and T.-C.
+Wang, “Delay-driven layer assignment for advanced technology nodes,”
+in2017 22nd Asia and South Pacific Design Automation Conference
+(ASP-DAC), 2017, pp. 456–462.
+[15] X. Zhang, Z. Zhuang, G. Liu, X. Huang, W.-H. Liu, W. Guo, and T.-
+C. Wang, “Minidelay: Multi-strategy timing-aware layer assignment for
+advanced technology nodes,” in2020 Design, Automation & Test in
+Europe Conference & Exhibition (DATE), 2020, pp. 586–591.
+[16] L. Jiang, Z. Li, C. Bao, G. Liu, X. Huang, W.-H. Liu, and T.-C. Wang,
+“La-svr: A high-performance layer assignment algorithm with slew
+violations reduction,” in2022 IFIP/IEEE 30th International Conference
+on Very Large Scale Integration (VLSI-SoC), 2022, pp. 1–6.
+[17] G. Liu, X. Zhang, W. Guo, X. Huang, W.-H. Liu, K.-Y . Chao, and
+T.-C. Wang, “Timing-aware layer assignment for advanced process
+technologies considering via pillars,”IEEE Transactions on Computer-
+Aided Design of Integrated Circuits and Systems, vol. 41, no. 6, pp.
+1957–1970, 2022.
+[18] Y . Lin, Z. Jiang, J. Gu, W. Li, S. Dhar, H. Ren, B. Khailany, and D. Z.
+Pan, “Dreamplace: Deep learning toolkit-enabled gpu acceleration for
+modern vlsi placement,”IEEE Transactions on Computer-Aided Design
+of Integrated Circuits and Systems, vol. 40, no. 4, pp. 748–761, 2021.
+[19] Y . Lin, D. Z. Pan, H. Ren, and B. Khailany, “Dreamplace 2.0: Open-
+source gpu-accelerated global and detailed placement for large-scale
+vlsi designs,” in2020 China Semiconductor Technology International
+Conference (CSTIC), 2020, pp. 1–4.
+[20] J. Gu, Z. Jiang, Y . Lin, and D. Z. Pan, “Dreamplace 3.0: Multi-
+electrostatics based robust vlsi placement with region constraints,” in
+2020 IEEE/ACM International Conference On Computer Aided Design
+(ICCAD), 2020, pp. 1–9.
+[21] P. Liao, S. Liu, Z. Chen, W. Lv, Y . Lin, and B. Yu, “Dreamplace 4.0:
+Timing-driven global placement with momentum-based net weighting,”
+in2022 Design, Automation & Test in Europe Conference & Exhibition
+(DATE), 2022, pp. 939–944.
+[22] L. Liu, B. Fu, M. D. F. Wong, and E. F. Y . Young, “Xplace:
+an extremely fast and extensible global placement framework,” in
+Proceedings of the 59th ACM/IEEE Design Automation Conference,
+ser. DAC ’22. New York, NY , USA: Association for ComputingMachinery, 2022, p. 1309–1314. [Online]. Available: https://doi.org/10.
+1145/3489517.3530485
+[23] J. Mai, C. Zhao, Z. Zhang, Z. Di, Y . Lin, R. Wang, and R. Huang,
+“Legalm: Efficient legalization for mixed-cell-height circuits with
+linearized augmented lagrangian method,” inProceedings of the 2025
+International Symposium on Physical Design, ser. ISPD ’25. New
+York, NY , USA: Association for Computing Machinery, 2025, p.
+22–30. [Online]. Available: https://doi.org/10.1145/3698364.3705356
+[24] S. Liu, P. Liao, R. Zhang, Z. Chen, W. Lv, Y . Lin, and B. Yu, “Fastgr:
+Global routing on cpu-gpu with heterogeneous task graph scheduler,”
+in2022 Design, Automation & Test in Europe Conference & Exhibition
+(DATE), 2022, pp. 760–765.
+[25] S. Lin, L. Xiao, J. Liu, and E. F. Y . Young, “Instantgr: Scalable gpu
+parallelization for global routing,” inProceedings of the 43rd IEEE/ACM
+International Conference on Computer-Aided Design, ser. ICCAD ’24.
+New York, NY , USA: Association for Computing Machinery, 2025.
+[Online]. Available: https://doi.org/10.1145/3676536.3676787
+[26] C. Zhao, Z. Guo, R. Wang, Z. Wen, Y . Liang, and Y . Lin,
+“Helem-gr: Heterogeneous global routing with linearized exponential
+multiplier method,” inProceedings of the 43rd IEEE/ACM International
+Conference on Computer-Aided Design, ser. ICCAD ’24. New York,
+NY , USA: Association for Computing Machinery, 2025. [Online].
+Available: https://doi.org/10.1145/3676536.3676650
+[27] R. Liang, A. Agnesina, W.-H. Liu, M. Liberty, H.-T. Chang, and
+H. Ren, “Invited: Ispd 2025 performance-driven large scale global
+routing contest,” inProceedings of the 2025 International Symposium
+on Physical Design, ser. ISPD ’25. New York, NY , USA: Association
+for Computing Machinery, 2025, p. 252–256. [Online]. Available:
+https://doi.org/10.1145/3698364.3715706
+[28] W. C. Elmore, “The transient response of damped linear networks
+with particular regard to wideband amplifiers,”Journal of Applied
+Physics, vol. 19, no. 1, pp. 55–63, 01 1948. [Online]. Available:
+https://doi.org/10.1063/1.1697872
+[29] T. Ajayi, D. Blaauw, T.-B. Chan, C.-K. Cheng, V . A. Chhabria, D. K.
+Choo, M. Coltella, R. G. Dreslinski, M. Fogac¸a, S. M. Hashemi, A. A.
+Ibrahim, A. B. Kahng, M. Kim, J. Li, Z. Liang, U. Mallappa, P. I.
+P´enzes, G. Pradipta, S. Reda, A. Rovinski, K. Samadi, S. S. Sapatnekar,
+L. K. Saul, C. Sechen, V . Srinivas, W. Swartz, D. Sylvester, D. Urquhart,
+L. Wang, M. Woo, and B. Xu, “Openroad: Toward a self-driving,
+open-source digital layout implementation tool chain,” 2019. [Online].
+Available: https://api.semanticscholar.org/CorpusID:210937106
+[30] Z. Guo, T.-W. Huang, and Y . Lin, “Accelerating static timing analy-
+sis using cpu-gpu heterogeneous parallelism,”IEEE Transactions on
+Computer-Aided Design of Integrated Circuits and Systems, pp. 1–1,
+2023.
+[31] Z. Guo, Z. Zhang, W. Li, T.-W. Huang, X. Shi, Y . Du, Y . Lin, R. Wang,
+and R. Huang, “Heteroexcept: A cpu-gpu heterogeneous algorithm to
+accelerate exception-aware static timing analysis,” in2024 IEEE/ACM
+International Conference on Computer-Aided Design (ICCAD). ACM,
+2024.
+[32] “Heterosta,” accessed: 20 July 2025. [Online]. Available: https:
+//heterosta.pkueda.org.cn/
+[33] Z. Guo, H. Liu, X. Shi, S. Hua, Z. Zhang, C. Zhao, R. Wang, and Y . Lin,
+“HeteroSTA: A CPU-GPU heterogeneous static timing analysis engine
+with holistic industrial design support,” in31th Asia and South Pacific
+Design Automation Conference (ASP-DAC 2026), 2026.
+Chunyuan Zhaois a second-year PhD student in
+the School of Integrated Circuits at Peking Uni-
+versity, advised by Prof. Yibo Lin. Before that, he
+obtained his B.S. degree in the College of Engi-
+neering at Peking University, in 2024. His research
+interests include data structure, algorithm and GPU-
+acceleration in electronic design automation (EDA).
+He won the first place in the ISPD contest held by
+NVIDIA in 2024 and 2025. He is also a recipent of
+the Best Paper Award Nomination in ICCAD 2025.
+
+--- PAGE 11 ---
+11
+Zizheng Guois a 4th year Ph.D. candidate at
+Peking University advised by Prof. Yibo Lin. His
+research interests include data structures, algorithm
+design and GPU acceleration for combinatorial op-
+timization problems in physical design automation.
+He received his B.Sc. degree in computer science
+from Peking University in 2022. He won several
+first places in ICCAD CAD contest 2024, ICCAD
+CADathlon contest 2024, EDAthon 2022, and ACM
+Student Research Competition Grand Finals 2022.
+His works are nominated best paper several times at
+DAC 2025, ICCAD 2024, ASP-DAC 2024, and ISEDA 2024.
+Zuodong Zhangreceived his B.S. degree in Elec-
+tronic Information Engineering from Beihang Uni-
+versity in 2018, and his Ph.D. degree from the
+School of Integrated Circuits at Peking University
+in 2023. He is currently working on digital backend
+EDA algorithms.
+Yibo Linreceived the B.S. degree in Microelec-
+tronics from Shanghai Jiaotong University in 2013.
+He obtained his Ph.D. degree in Electrical and
+Computer Engineering from the University of Texas
+at Austin in 2018. He currently is an Associate
+professor in the School of Integrated Circuits at
+Peking University. His research interests include
+physical design, machine learning applications, and
+heterogeneous computing in VLSI CAD. He is a
+recipient of the Best Paper Awards at preimier
+EDA/CAD journals/conferences like TCAD, DAC,
+DATE, ISPD, etc.
